@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""Save your ARAM Mayhem games from the running League client. Python 3.8+, no packages.
+
+Usage: log in to League, then:  python mayhem.py [path-to-lockfile]
+Run it regularly: the client only keeps your most recent games.
+"""
+import base64, csv, json, logging, ssl, sys, time, urllib.error, urllib.request
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+MAYHEM_QUEUES = {2400, 2450, 3200, 3220, 3270}  # 2400 = Mayhem, others = variants
+LOCKFILES = [
+    Path("C:/Riot Games/League of Legends/lockfile"),
+    Path("/Applications/League of Legends.app/Contents/LoL/lockfile"),
+]
+HERE = Path(__file__).resolve().parent
+STORE = HERE / "games.json"      # every game ever seen, raw
+OUTPUT = HERE / "mayhem.csv"                 # one row per game: you
+ALL_PLAYERS = HERE / "mayhem_players.csv"    # one row per player per game
+DETAILS = HERE / "details.json"              # cached full scoreboards
+LOGFILE = HERE / "mayhem.log"
+log = logging.getLogger("mayhem")
+
+
+def setup_logging():
+    log.setLevel(logging.DEBUG)
+    to_file = logging.FileHandler(LOGFILE, encoding="utf-8")
+    to_file.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    to_screen = logging.StreamHandler()
+    to_screen.setFormatter(logging.Formatter("[%(asctime)s] %(message)s", "%H:%M:%S"))
+    log.handlers = [to_file, to_screen]
+
+
+def connect(lockfile):
+    _, _, port, password, protocol = lockfile.read_text().strip().split(":")
+    auth = base64.b64encode(f"riot:{password}".encode()).decode()
+    ctx = ssl._create_unverified_context()  # local client uses a self-signed cert
+
+    def get(path):
+        req = urllib.request.Request(f"{protocol}://127.0.0.1:{port}{path}",
+                                     headers={"Authorization": f"Basic {auth}"})
+        log.info("GET %s ...", path)
+        start = time.monotonic()
+        try:
+            with urllib.request.urlopen(req, context=ctx, timeout=60) as r:
+                body = r.read()
+        except Exception as e:
+            log.warning("failed after %.1fs: %r", time.monotonic() - start, e)
+            raise
+        log.info("got %d bytes in %.1fs", len(body), time.monotonic() - start)
+        return json.loads(body)
+    return get
+
+
+def fetch_history(get):
+    base = "/lol-match-history/v1/products/lol/current-summoner/matches"
+    errors = []
+    # Some client versions reject large ranges, so fall back to smaller requests.
+    for query in ("?begIndex=0&endIndex=199", "?begIndex=0&endIndex=19", ""):
+        try:
+            return get(base + query)["games"]["games"]
+        except urllib.error.HTTPError as e:
+            body = e.read().decode(errors="replace")[:300]
+            errors.append(f"  {query or '(no range)'}: HTTP {e.code} {body}")
+            log.debug("error body: %s", body)
+        except OSError as e:  # timeouts and dropped connections
+            errors.append(f"  {query or '(no range)'}: {e!r}")
+    sys.exit("The League client could not return your match history:\n" + "\n".join(errors)
+             + "\nOpen your Match History tab in the client, check that it loads, and try again.")
+
+
+def fetch_older(get, first):
+    """Ask for pages past the first until the client has nothing new."""
+    games = {g["gameId"]: g for g in first}
+    start = len(first)
+    while start >= 200 and start < 5000:
+        try:
+            page = get("/lol-match-history/v1/products/lol/current-summoner/matches"
+                       f"?begIndex={start}&endIndex={start + 199}")["games"]["games"]
+        except OSError as e:
+            log.info("No older page at %d (%r)", start, e)
+            break
+        new = [g for g in page if g["gameId"] not in games]
+        log.info("Page at %d: %d games, %d new", start, len(page), len(new))
+        if not new:
+            break
+        games.update((g["gameId"], g) for g in new)
+        start += len(page)
+    return list(games.values())
+
+
+def save_json(path, data):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data), encoding="utf-8")
+    tmp.replace(path)
+
+
+def names(get, asset, key="name"):
+    """id -> display name, from the client's own game data."""
+    try:
+        return {x["id"]: x[key] for x in get(f"/lol-game-data/assets/v1/{asset}.json")}
+    except (OSError, ValueError, KeyError) as e:
+        log.warning("No names for %s, using ids instead (%r)", asset, e)
+        return {}
+
+
+def fetch_details(get, games):
+    """Full ten-player data for each game, fetched once and then cached."""
+    cache = json.loads(DETAILS.read_text(encoding="utf-8")) if DETAILS.exists() else {}
+    missing = [str(g["gameId"]) for g in games if str(g["gameId"]) not in cache]
+    for i, game_id in enumerate(missing, 1):
+        log.info("Scoreboard %d of %d", i, len(missing))
+        try:
+            cache[game_id] = get(f"/lol-match-history/v1/games/{game_id}")
+        except (OSError, ValueError) as e:
+            log.warning("Skipping game %s (%r); will retry next run", game_id, e)
+        if i % 20 == 0:
+            save_json(DETAILS, cache)
+    save_json(DETAILS, cache)
+    return cache
+
+
+def build_rows(games, details, champs, augments, items, spells):
+    mine, everyone = [], []
+    for g in games:
+        own = g["participants"][0]
+        my_id = ((g.get("participantIdentities") or [{}])[0].get("player") or {}).get("puuid")
+        full = details.get(str(g["gameId"])) or g
+        players = {i["participantId"]: i.get("player") or {}
+                   for i in full.get("participantIdentities", [])}
+        for p in full["participants"]:
+            s = p["stats"]
+            who = players.get(p.get("participantId"), {})
+            is_me = (full is g or (who.get("puuid") == my_id if my_id
+                                   else p["championId"] == own["championId"]))
+            row = {
+                "date": datetime.fromtimestamp(g["gameCreation"] / 1000).strftime("%Y-%m-%d %H:%M"),
+                "game_id": g["gameId"],
+                "queue": g["queueId"],
+                "patch": ".".join(g.get("gameVersion", "").split(".")[:2]),
+                "minutes": round(g.get("gameDuration", 0) / 60, 1),
+                "player": who.get("gameName") or who.get("summonerName", ""),
+                "is_me": is_me,
+                "team": p.get("teamId"),
+                "champion": champs.get(p["championId"], p["championId"]),
+                "win": s.get("win"),
+                "kills": s.get("kills"),
+                "deaths": s.get("deaths"),
+                "assists": s.get("assists"),
+                "level": s.get("champLevel"),
+                "gold": s.get("goldEarned"),
+                "damage_to_champions": s.get("totalDamageDealtToChampions"),
+                "damage_taken": s.get("totalDamageTaken"),
+                "healing": s.get("totalHeal"),
+            }
+            for n in range(1, 7):
+                a = s.get(f"playerAugment{n}")
+                row[f"augment{n}"] = augments.get(a, a) if a else ""
+            for n in range(7):
+                item = s.get(f"item{n}")
+                row[f"item{n + 1}"] = items.get(item, item) if item else ""
+            for n in (1, 2):
+                spell = p.get(f"spell{n}Id")
+                row[f"spell{n}"] = spells.get(spell, spell)
+            everyone.append(row)
+            if is_me:
+                mine.append(row)
+    return mine, everyone
+
+
+def write_csv(path, rows):
+    if not rows:
+        return
+    try:
+        with path.open("w", newline="", encoding="utf-8-sig") as f:
+            out = csv.DictWriter(f, fieldnames=list(rows[0]))
+            out.writeheader()
+            out.writerows(rows)
+    except PermissionError:
+        sys.exit(f"Can't write {path.name}. Close it in Excel and run again.")
+    log.info("Wrote %d rows to %s", len(rows), path.name)
+
+
+def main():
+    paths = [Path(sys.argv[1])] if len(sys.argv) > 1 else LOCKFILES
+    lockfile = next((p for p in paths if p.is_file()), None)
+    if not lockfile:
+        sys.exit("No lockfile found. Is League open? Otherwise pass its path as an argument.")
+    log.info("Python %s, lockfile %s", sys.version.split()[0], lockfile)
+    get = connect(lockfile)
+
+    champs = {c["id"]: c["name"] for c in get("/lol-game-data/assets/v1/champion-summary.json")}
+    fetched = fetch_older(get, fetch_history(get))
+    log.debug("queue ids returned: %s", [g.get("queueId") for g in fetched])
+
+    store = json.loads(STORE.read_text(encoding="utf-8")) if STORE.exists() else {}
+    before = len(store)
+    for g in fetched:
+        store[str(g["gameId"])] = g
+    save_json(STORE, store)
+
+    games = sorted((g for g in store.values() if g["queueId"] in MAYHEM_QUEUES),
+                   key=lambda g: g["gameCreation"])
+    mine, everyone = build_rows(
+        games, fetch_details(get, games), champs,
+        names(get, "cherry-augments", "nameTRA"), names(get, "items"),
+        names(get, "summoner-spells"))
+    write_csv(OUTPUT, mine)
+    write_csv(ALL_PLAYERS, everyone)
+    totals = defaultdict(lambda: [0, 0])  # champion -> [games, wins]
+    for r in mine:
+        totals[r["champion"]][0] += 1
+        totals[r["champion"]][1] += bool(r["win"])
+
+    print(f"Client returned {len(fetched)} games, {len(store) - before} new. "
+          f"{len(games)} Mayhem games saved in total.\n")
+    if games:
+        first = datetime.fromtimestamp(games[0]["gameCreation"] / 1000)
+        print(f"Oldest saved Mayhem game: {first:%Y-%m-%d}\n")
+    for name, (n, w) in sorted(totals.items(), key=lambda kv: (-kv[1][0], kv[0])):
+        print(f"{name:<16}{n:>4} games  {w / n:>4.0%} wins")
+
+
+if __name__ == "__main__":
+    setup_logging()
+    try:
+        main()
+    except SystemExit as e:
+        if e.code:
+            log.debug("exit: %s", e.code)
+        raise
+    except KeyboardInterrupt:
+        log.warning("stopped with Ctrl+C")
+        sys.exit(1)
+    except Exception:
+        log.exception("crashed")
+        sys.exit(1)

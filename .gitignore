@@ -1,0 +1,8 @@
+games.json
+details.json
+*.tmp
+mayhem.csv
+mayhem_players.csv
+mayhem.log
+stats/
+__pycache__/

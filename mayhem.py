@@ -203,6 +203,11 @@ def fetch(lockfile_arg=None):
 
     fetch_details(get, [g for g in store.values() if g["queueId"] in MAYHEM_QUEUES])
     fetch_names(get)
+    import descriptions  # here, not at the top: descriptions imports this module
+    try:
+        descriptions.fetch(get)
+    except Exception as e:  # hover text is optional: never let it stop games being saved
+        log.warning("Skipped augment and item descriptions (%r)", e)
     write_config(get)
     print(f"Client returned {len(fetched)} games, {len(store) - before} new.")
 

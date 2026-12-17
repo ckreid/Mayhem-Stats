@@ -44,6 +44,29 @@ dashboard. If the client isn't reachable it builds from saved data. Flags: `--of
 `--no-open`, or a lockfile path. `README.md` is for people the tool is shared with
 (non-developers); keep it in plain language.
 
+## Hover text (`descriptions.py`)
+
+Called from `mayhem.fetch()` (wrapped: a failure only logs a warning). Writes
+`descriptions.json`; `descriptions.for_dashboard()` maps it to the names in `mayhem.csv`
+(duplicate names: the entry with text wins, then the lowest id — Arena and Mayhem share names).
+- Items: client `items.json` `description` (numbers already filled in). No internet.
+- Augment rarity: client `cherry-augments.json` `rarity`. The client has no augment text
+  (`summaryDescription` is empty for all).
+- Augment text: CommunityDragon, per patch (`raw.communitydragon.org/<16.24>/...`, gzip):
+  `game/maps/modespecificdata/kiwi.bin.json` (Mayhem is "Kiwi" in game files; `AugmentData`
+  entries: `AugmentPlatformId` = our id, `AugmentTooltipTra`/`DescriptionTra` = text keys,
+  `RootSpell` → `mSpell.DataValues` / `mSpellCalculations`) and
+  `game/en_us/data/menu/en_us/lol.stringtable.json` (keys lowercased). The newest patch
+  played refreshes all; ids missing there come from the newest patch they were played in.
+  `checked_patches` stops re-downloads; bump `RENDER_VERSION` after changing `render()`.
+- `render()` fills `@Value*100@` from DataValues and `@Calc@` from calculations (constants,
+  level ranges "a–b (by level)", stat scalings "(+40% AD)"; unknown stat ids are dropped,
+  hashed keys matched with `fnv1a`), drops short lines that only show live counters
+  (`@f1@`), and leaves "?" for the rest. `to_html()` outputs escaped text plus only
+  `<br>`/`<b>`/`<i>`, so the dashboard can insert it as HTML.
+- Status 2026-12-17: 281 of 282 played augments have text (2108 has none in any patch),
+  ~7 still show a "?"; 528 items.
+
 ## Identity
 
 There is no `is_me` in the data (the user asked for it out). `config.ini` `[player] name`
@@ -74,7 +97,7 @@ dashboard template mirrors the same rule in JS. Planned next: merging friends' d
 - CSVs are written `utf-8-sig` so Excel opens them; a `PermissionError` means the file is
   open in Excel — scripts exit with a message saying so.
 - JSON caches are written via temp file + replace (`save_json`) so a crash can't corrupt them.
-- Data files (`games.json`, `details.json`, `names.json`, `mayhem.csv`, `stats/`, `mayhem.log`)
+- Data files (`games.json`, `details.json`, `names.json`, `descriptions.json`, `mayhem.csv`, `stats/`, `mayhem.log`)
   are generated output; `config.ini` is personal. All are git-ignored.
 
 ## Status (2026-12-17)

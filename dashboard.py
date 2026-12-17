@@ -8,7 +8,7 @@ import csv, json, sys, webbrowser
 from datetime import datetime
 from pathlib import Path
 
-import mayhem
+import descriptions, mayhem
 
 HERE = Path(__file__).resolve().parent
 SOURCE = mayhem.OUTPUT
@@ -42,6 +42,7 @@ def main():
     data = {
         "built": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "me": mayhem.my_names(),  # from config.ini; the page picks the player from these
+        "descs": descriptions.for_dashboard(),  # hover text for augments and items
         "columns": columns,
         "rows": [[convert(c, r[c]) for c in columns] for r in rows],
     }

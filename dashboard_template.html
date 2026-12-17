@@ -69,6 +69,10 @@ input[type=search] { width: 220px; }
   border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px;
   box-shadow: 0 4px 16px rgba(0,0,0,0.12); white-space: nowrap; display: none; z-index: 5; }
 .tip b { font-weight: 600; }
+.hov { border-bottom: 1px dotted var(--ink-2); cursor: help; }
+.desc-tip { position: fixed; white-space: normal; max-width: 360px; line-height: 1.45; }
+.desc-tip .desc { margin-top: 6px; color: var(--ink-2); }
+.desc-tip .desc b { color: var(--ink); }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th { text-align: left; color: var(--ink-2); font-weight: 500; font-size: 12px; padding: 6px 8px;
   border-bottom: 1px solid var(--axis); white-space: nowrap; user-select: none; }
@@ -157,6 +161,31 @@ const state = { tab: "overview", patch: "all", period: "all", min: 0, q: "",
   sort: { key: "n", dir: -1 }, open: null };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ---------- hover text for augments and items ----------
+// RAW.descs comes from descriptions.json. Its text is already safe HTML (escaped, plus only
+// <br>, <b>, <i>), made by descriptions.to_html(), so it goes into the tooltip as is.
+const DESCS = RAW.descs || { augments: {}, items: {} };
+const hov = (kind, name) => DESCS[kind] && DESCS[kind][name]
+  ? `<span class="hov" data-kind="${kind}" data-name="${esc(name)}">${esc(name)}</span>` : esc(name);
+const descTip = document.createElement("div");
+descTip.className = "tip desc-tip";
+document.body.appendChild(descTip);
+function placeDescTip(e) {
+  const w = descTip.offsetWidth, h = descTip.offsetHeight;
+  descTip.style.left = Math.max(8, Math.min(e.clientX + 14, innerWidth - w - 8)) + "px";
+  descTip.style.top = (e.clientY + 18 + h > innerHeight ? e.clientY - h - 12 : e.clientY + 18) + "px";
+}
+document.addEventListener("mouseover", e => {
+  const el = e.target.closest && e.target.closest(".hov");
+  if (!el) { descTip.style.display = "none"; return; }
+  const d = DESCS[el.dataset.kind][el.dataset.name];
+  descTip.innerHTML = `<b>${esc(el.dataset.name)}</b>${d.rarity ? ` <span class="muted">· ${esc(d.rarity)}</span>` : ""}` +
+    `<div class="desc">${d.text || "No description available."}</div>`;
+  descTip.style.display = "block";
+  placeDescTip(e);
+});
+document.addEventListener("mousemove", e => { if (descTip.style.display === "block") placeDescTip(e); });
 const pct = x => Math.round(x * 100) + "%";
 const fmt = x => Math.round(x).toLocaleString();
 const day = d => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -415,7 +444,7 @@ function statsTable(view, cat) {
           <tr>${th(["name", singular], "")}${mineCols.map(c => th(c)).join("")}${allCols.map((c, i) => th(c, i ? "num" : "num split")).join("")}</tr>
         </thead>
         <tbody>${list.map(a => `<tr>
-          <td>${esc(a.name)}</td><td class="num">${orDash(a.n, String)}</td><td class="num">${orDash(a.wr, wrCell)}</td>
+          <td>${cat === "champions" ? esc(a.name) : hov(cat, a.name)}</td><td class="num">${orDash(a.n, String)}</td><td class="num">${orDash(a.wr, wrCell)}</td>
           <td class="num">${orDash(a.pick, pct)}</td><td class="num">${orDash(a.kda, v => v.toFixed(2))}</td><td class="num">${orDash(a.avg, fmt)}</td>
           <td class="num split">${a.an}</td><td class="num">${wrCell(a.awr)}</td><td class="num">${pct(a.apick)}</td></tr>`).join("")}
         </tbody></table>`
@@ -441,7 +470,7 @@ function result(r) {
 function scoreboard(gameId) {
   const players = byGame.get(gameId) || [];
   const shared = players.length && players[0].gameWide.length
-    ? `<p class="muted small" style="margin:0 0 4px">Every player had: ${players[0].gameWide.map(esc).join(", ")} (given by the game, not picked)</p>` : "";
+    ? `<p class="muted small" style="margin:0 0 4px">Every player had: ${players[0].gameWide.map(a => hov("augments", a)).join(", ")} (given by the game, not picked)</p>` : "";
   return shared + [100, 200].map(team => {
     const side = players.filter(p => p.team === team).sort((a, b) => b.damage_to_champions - a.damage_to_champions);
     if (!side.length) return "";
@@ -451,7 +480,7 @@ function scoreboard(gameId) {
       ${side.map(p => `<tr class="${isSel(p) ? "me" : ""}"><td>${esc(p.player)}</td><td>${esc(p.champion)}</td>
         <td class="num">${p.kills} / ${p.deaths} / ${p.assists}</td><td class="num">${fmt(p.damage_to_champions)}</td>
         <td class="num">${fmt(p.damage_taken)}</td><td class="num">${fmt(p.healing)}</td>
-        <td class="small">${p.augs.map(esc).join("<br>")}</td><td class="small">${p.items.map(esc).join(", ")}</td></tr>`).join("")}
+        <td class="small">${p.augs.map(a => hov("augments", a)).join("<br>")}</td><td class="small">${p.items.map(i => hov("items", i)).join(", ")}</td></tr>`).join("")}
       </tbody></table>`;
   }).join("");
 }
@@ -467,7 +496,7 @@ function gamesView(view) {
         ${list.map(g => `<tr class="click${state.open === g.game_id ? " open" : ""}" data-game="${g.game_id}">
           <td>${esc(g.date)}</td><td>${esc(g.champion)}</td><td>${result(g)}</td>
           <td class="num">${g.kills} / ${g.deaths} / ${g.assists}</td><td class="num">${fmt(g.damage_to_champions)}</td>
-          <td class="num">${g.minutes}</td><td class="small">${g.augs.map(esc).join(", ")}</td></tr>
+          <td class="num">${g.minutes}</td><td class="small">${g.augs.map(a => hov("augments", a)).join(", ")}</td></tr>
           ${state.open === g.game_id ? `<tr class="detail"><td colspan="7">${scoreboard(g.game_id)}</td></tr>` : ""}`).join("")}
         </tbody></table>` : '<p class="empty">No games match.</p>'}
     </div>`;

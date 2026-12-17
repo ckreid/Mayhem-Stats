@@ -203,11 +203,15 @@ def fetch(lockfile_arg=None):
 
     fetch_details(get, [g for g in store.values() if g["queueId"] in MAYHEM_QUEUES])
     fetch_names(get)
-    import descriptions  # here, not at the top: descriptions imports this module
+    import descriptions, icons  # here, not at the top: both import this module
     try:
         descriptions.fetch(get)
     except Exception as e:  # hover text is optional: never let it stop games being saved
         log.warning("Skipped augment and item descriptions (%r)", e)
+    try:
+        icons.fetch(get)
+    except Exception as e:  # icons are optional too
+        log.warning("Skipped icons (%r)", e)
     write_config(get)
     print(f"Client returned {len(fetched)} games, {len(store) - before} new.")
 
@@ -246,6 +250,24 @@ def build_rows(games, names):
                 "damage_to_champions": s.get("totalDamageDealtToChampions"),
                 "damage_taken": s.get("totalDamageTaken"),
                 "healing": s.get("totalHeal"),
+                "damage_mitigated": s.get("damageSelfMitigated"),
+                "cc_time": s.get("timeCCingOthers"),  # seconds of crowd control on enemies
+                "physical_damage": s.get("physicalDamageDealtToChampions"),
+                "magic_damage": s.get("magicDamageDealtToChampions"),
+                "true_damage": s.get("trueDamageDealtToChampions"),
+                "surrender": bool(s.get("gameEndedInSurrender")),
+                "early_surrender": bool(s.get("gameEndedInEarlySurrender")),
+                "damage_to_turrets": s.get("damageDealtToTurrets"),
+                "minions": s.get("totalMinionsKilled"),
+                "first_blood": bool(s.get("firstBloodKill")),
+                "double_kills": s.get("doubleKills"),
+                "triple_kills": s.get("tripleKills"),
+                "quadra_kills": s.get("quadraKills"),
+                "penta_kills": s.get("pentaKills"),
+                "largest_killing_spree": s.get("largestKillingSpree"),
+                "largest_multikill": s.get("largestMultiKill"),
+                "largest_crit": s.get("largestCriticalStrike"),
+                "longest_life": s.get("longestTimeSpentLiving"),  # seconds
             }
             for n in range(1, 7):
                 a = s.get(f"playerAugment{n}")

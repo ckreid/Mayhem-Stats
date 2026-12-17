@@ -27,9 +27,11 @@ mode). Games older than that can't be fetched, so anything not saved by then is 
 ## What you get
 
 - **dashboard.html** — win rate over time and by patch; sortable tables for champions,
-  augments and items; every game with its full scoreboard. Pick any player you've played
-  with often to see their stats instead of yours. Hover over an augment or item to read
-  what it does. The Teammates tab sums up the people you play with most.
+  augments and items; every game with its own page (both teams, damage, items and a full
+  stats table). Click a champion, augment or item anywhere to list the games with it, then
+  click a game to open it. Pick any player you've played with often to see their stats
+  instead of yours. Hover over an augment or item to read what it does. The Teammates tab
+  has leaderboards and sums up the people you play with most.
 - **stats/** — the same numbers as spreadsheets.
 - **mayhem.csv** — every player in every game, one row each.
 
@@ -45,5 +47,5 @@ py check.py "King Me"   every game behind one augment's numbers
 ```
 
 Your data stays on your computer. The scripts talk to the League client running on your
-own machine, and download public game data (augment descriptions) from CommunityDragon,
+own machine, and download public game data (augment descriptions and icons) from CommunityDragon,
 a community copy of League's game files. Nothing about your games is sent anywhere.

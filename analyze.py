@@ -43,8 +43,9 @@ def game_wide_augments(players):
 def summarise(rows, columns, skip=lambda row: ()):
     totals = defaultdict(lambda: [0, 0])  # name -> [times, wins]
     for row in rows:
-        # A set, so a duplicated item counts once per player per game.
-        for name in {row[c] for c in columns if row.get(c)} - set(skip(row)):
+        # A set, so a duplicated item counts once per player per game. A bare id (no
+        # name in any game data, like item 3097) says nothing, so it's left out.
+        for name in {row[c] for c in columns if row.get(c) and not row[c].isdigit()} - set(skip(row)):
             totals[name][0] += 1
             totals[name][1] += row["win"] == "True"
     return [{"name": name, "times": n, "wins": w, "losses": n - w,
@@ -67,14 +68,16 @@ def main():
     if shared:
         games = sum(bool(augs) for augs in game_wide.values())
         print(f"Left out of augment stats, every player had them: {', '.join(shared)} ({games} games)")
-    components = descriptions.component_names()
+    components, starters = descriptions.component_names(), descriptions.starter_names()
     if components:
         print(f"Left out of item stats: {len(components)} components (items that build into others)")
     else:
         print("No item data saved yet, so components stay in the item stats. Run once with League open.")
+    if starters:
+        print(f"Left out of item stats: {len(starters)} potions, elixirs and Guardian's items")
     skips = {
         "augments": lambda row: game_wide.get(row["game_id"], ()),
-        "items": lambda row: components,
+        "items": lambda row: components | starters,
         "champions": lambda row: (),
     }
     for who, rows in data.items():

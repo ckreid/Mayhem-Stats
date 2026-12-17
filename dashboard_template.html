@@ -20,6 +20,9 @@
   --good: #0aac23;
   --bad: #dc3c3d;
   --hover: rgba(11,11,11,0.04);
+  --magic: #257de0;     /* categorical slots 1-3 */
+  --physical: #f47230;
+  --true: #00b894;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -34,6 +37,9 @@
     --series: #338ced;
     --wash: rgba(51,140,237,0.12);
     --hover: rgba(255,255,255,0.05);
+    --magic: #338ced;
+    --physical: #e76624;
+    --true: #00a888;
   }
 }
 * { box-sizing: border-box; }
@@ -116,7 +122,68 @@ tbody tr.click:hover, tbody tr.open { background: var(--hover); }
 .mate-facts li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--grid); }
 .mate-facts li span:first-child { color: var(--ink-2); }
 .mate-facts li span:last-child { text-align: right; }
+.mate-facts li.game-link { padding: 0; }
+.mate-facts li.game-link a { display: flex; justify-content: space-between; gap: 12px; width: 100%;
+  padding: 5px 6px; margin: 0 -6px; color: inherit; text-decoration: none; border-radius: 6px; }
+.mate-facts li.game-link a:hover { background: var(--hover); }
+.mate-facts li.game-link a > span:first-child { color: var(--ink-2); }
+.mate-facts li.game-link a > span:last-child { text-align: right; }
+.mate-facts .go { color: var(--series); font-weight: 600; }
+h2.section { font-size: 17px; margin: 24px 0 4px; }
+.boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 12px; }
+.board h3 { font-size: 14px; margin: 0; }
+.board-rows { list-style: none; margin: 8px 0 0; padding: 0; }
+.board-rows li { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; border-top: 1px solid var(--grid); }
+.board-rows li.me { font-weight: 600; }
+.board-rows .rank { color: var(--ink-2); width: 1.6em; flex: none; }
+.board-rows .rank::after { content: "."; }
+.board-rows .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-rows .val { font-variant-numeric: tabular-nums; }
 .hint { color: var(--ink-2); font-size: 12px; margin-top: 10px; }
+a.link { color: inherit; text-decoration: none; }
+a.link:hover { color: var(--series); text-decoration: underline; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 16px; }
+.chip { background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 4px 6px 4px 12px; }
+.chip a { color: var(--ink-2); text-decoration: none; padding: 0 6px; }
+.chip a:hover { color: var(--ink); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.seg a { padding: 4px 10px; color: var(--ink-2); text-decoration: none; font-size: 13px; }
+.seg a.on { background: var(--hover); color: var(--ink); font-weight: 600; }
+.game-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 8px 0 4px; }
+.game-result { font-size: 22px; }
+.game-result.won { color: var(--good); }
+.game-result.lost { color: var(--bad); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.team-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.board-table td { vertical-align: middle; }
+.dmg { display: flex; flex-direction: column; gap: 3px; min-width: 130px; }
+.dmg .n { font-variant-numeric: tabular-nums; }
+.dbar { display: flex; gap: 2px; height: 8px; min-width: 2px; }
+.dbar span { height: 100%; min-width: 2px; }
+.dbar span:first-child { border-radius: 4px 0 0 4px; }
+.dbar span:last-child { border-radius: 0 4px 4px 0; }
+.dbar span:only-child { border-radius: 4px; }
+.scroll { overflow-x: auto; }
+.ico { display: block; border-radius: 4px; background: var(--grid); }
+.ico.r-silver, .ico.r-gold, .ico.r-prismatic, .ico.r-event { padding: 2px; border-radius: 6px; }
+.ico.r-silver { background: #9c9c9c; }
+.ico.r-gold { background: #d9a520; }
+.ico.r-prismatic { background: linear-gradient(135deg, #ee7fac, #9887ef, #338ced, #00b894); }
+.ico.r-event { background: #e76624; }
+.ico-wrap, .hov.ico-wrap { display: inline-block; border: 0; vertical-align: middle; line-height: 0; }
+.named { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
+.icons { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.icons a.link { line-height: 0; }
+.icons .trinket { margin-left: 6px; line-height: 0; }
+.champ { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.champ > .ico-wrap .ico { border-radius: 50%; }
+.spells { display: flex; flex-direction: column; gap: 2px; }
+.stat-table th .ico-wrap { margin-bottom: 4px; }
+.stat-table th { white-space: normal; vertical-align: bottom; }
+.stat-table td:first-child { color: var(--ink-2); white-space: nowrap; }
+.stat-table td.top { font-weight: 700; }
+.stat-table .me-col { background: var(--hover); }
 </style>
 </head>
 <body>
@@ -157,8 +224,11 @@ const rows = RAW.rows.map(r => Object.fromEntries(RAW.columns.map((c, i) => [c, 
 for (const r of rows) {
   r.t = new Date(r.date.replace(" ", "T"));
   r.key = (r.player + "#" + r.tag).toLowerCase();
-  r.augs = [1, 2, 3, 4, 5, 6].map(n => r["augment" + n]).filter(Boolean);
-  r.items = [1, 2, 3, 4, 5, 6].map(n => r["item" + n]).filter(Boolean); // item7 is the trinket slot
+  // A bare id means no game data names it (item 3097, augment 3176): shown nowhere.
+  const named = v => v && !/^\d+$/.test(v);
+  r.augs = [1, 2, 3, 4, 5, 6].map(n => r["augment" + n]).filter(named);
+  r.items = [1, 2, 3, 4, 5, 6].map(n => r["item" + n]).filter(named); // item7 is the trinket slot
+  if (!named(r.item7)) r.item7 = "";
 }
 const byGame = new Map();
 for (const r of rows) {
@@ -177,7 +247,7 @@ for (const players of byGame.values()) {
 const gameWideGames = [...byGame.values()].filter(ps => ps[0].gameWide.length).length;
 
 const state = { tab: "overview", patch: "all", period: "all", min: 0, q: "",
-  sort: { key: "n", dir: -1 }, open: null };
+  sort: { key: "n", dir: -1 }, game: null, filter: null };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -187,6 +257,22 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;"
 const DESCS = RAW.descs || { augments: {}, items: {} };
 const hov = (kind, name) => DESCS[kind] && DESCS[kind][name]
   ? `<span class="hov" data-kind="${kind}" data-name="${esc(name)}">${esc(name)}</span>` : esc(name);
+// Icons: RAW.icons = {kind: {name: data URI}} from icons.py (champions, items, augments,
+// spells). Hovering one shows its description, or just its name if it has none.
+const ICONS = RAW.icons || {};
+function icon(kind, name, size = 24) {
+  const src = ICONS[kind] && ICONS[kind][name];
+  if (!src) return "";
+  const d = DESCS[kind] && DESCS[kind][name];
+  const rarity = d && d.rarity ? " r-" + d.rarity.toLowerCase() : "";  // augments: a ring in their rarity's colour
+  const img = `<img class="ico${rarity}" src="${src}" width="${size}" height="${size}" alt="${esc(name)}">`;
+  return d
+    ? `<span class="hov ico-wrap" data-kind="${kind}" data-name="${esc(name)}">${img}</span>`
+    : `<span class="ico-wrap" title="${esc(name)}">${img}</span>`;
+}
+const iconOr = (kind, name, size) => icon(kind, name, size) || hov(kind, name);  // the name if no icon
+const withIcon = (kind, name, size = 20, text) =>  // icon, then the name
+  `<span class="named">${icon(kind, name, size)}${text === undefined ? esc(name) : text}</span>`;
 const descTip = document.createElement("div");
 descTip.className = "tip desc-tip";
 document.body.appendChild(descTip);
@@ -240,7 +326,7 @@ $("player").innerHTML =
   (meKeys.size ? `<option value="me">Me (${esc([...meKeys].map(k => labelOf.get(k)).join(", "))})</option>` : "") +
   byCount.filter(([k, n]) => n >= 3 && !meKeys.has(k))
     .map(([k, n]) => `<option value="${esc(k)}">${esc(labelOf.get(k))} (${n} games)</option>`).join("");
-$("player").addEventListener("input", e => { state.player = e.target.value; state.open = null; render(); });
+$("player").addEventListener("input", e => { state.player = e.target.value; render(); });
 const isSel = r => state.player === "me" ? meKeys.has(r.key) : r.key === state.player;
 const whose = () => state.player === "me" ? "my" : esc(labelOf.get(state.player).split("#")[0]) + "'s";
 const myGames = () => rows.filter(r => isSel(r) && inScope(r)).sort((a, b) => a.t - b.t);
@@ -254,9 +340,10 @@ for (const [id, key, num] of [["patch", "patch"], ["period", "period"], ["min", 
 $("tabs").addEventListener("click", e => {
   const tab = e.target.dataset.tab;
   if (!tab) return;
-  state.tab = tab;
-  state.sort = { key: tab === "games" ? "t" : "n", dir: -1 };
-  render();
+  if (location.hash === "#" + tab) {  // already there: back to default sort
+    state.sort = { key: tab === "games" ? "t" : "n", dir: -1 };
+    render();
+  } else location.hash = tab;  // the hashchange handler renders
 });
 
 // ---------- aggregation ----------
@@ -264,7 +351,9 @@ $("tabs").addEventListener("click", e => {
 // the item stats, still shown in scoreboards. Flagged by descriptions.is_component().
 const COMPONENTS = new Set(Object.entries(DESCS.items || {}).filter(([, d]) => d.component).map(([name]) => name));
 const BOOTS = new Set(Object.entries(DESCS.items || {}).filter(([, d]) => d.boots).map(([name]) => name));
-const KEYS = { champions: r => [r.champion], augments: r => r.augs, items: r => r.items.filter(i => !COMPONENTS.has(i)) };
+// Potions, elixirs and Guardian's items (descriptions.is_starter): not part of a build either.
+const STARTERS = new Set(Object.entries(DESCS.items || {}).filter(([, d]) => d.starter).map(([name]) => name));
+const KEYS = { champions: r => [r.champion], augments: r => r.augs, items: r => r.items.filter(i => !COMPONENTS.has(i) && !STARTERS.has(i)) };
 function aggregate(list, keysOf) {
   const m = new Map();
   for (const r of list) {
@@ -455,6 +544,7 @@ function statsTable(view, cat) {
     return (x - y) * dir || (b.n || 0) - (a.n || 0) || b.an - a.an;
   });
   const singular = { champions: "Champion", augments: "Augment", items: "Item" }[cat];
+  const kind = singular.toLowerCase();  // for links to #games/<kind>/<name>
   const mineCols = [["n", "Games"], ["wr", "Win rate"], ["pick", "Pick rate"], ["kda", "KDA"], ["avg", "Damage / game"]];
   const allCols = [["an", "Picks"], ["awr", "Win rate"], ["apick", "Pick rate"]];
   const arrow = k => k === key ? (dir < 0 ? " ↓" : " ↑") : "";
@@ -468,10 +558,14 @@ function statsTable(view, cat) {
             <th class="split" colspan="${allCols.length}">All games</th></tr>
           <tr>${th(["name", singular], "")}${mineCols.map(c => th(c)).join("")}${allCols.map((c, i) => th(c, i ? "num" : "num split")).join("")}</tr>
         </thead>
-        <tbody>${list.map(a => `<tr>
-          <td>${cat === "champions" ? esc(a.name) : hov(cat, a.name)}</td><td class="num">${orDash(a.n, String)}</td><td class="num">${orDash(a.wr, wrCell)}</td>
+        <tbody>${list.map(a => {
+          const href = `#games/${kind}/${encodeURIComponent(a.name)}`;
+          return `<tr>
+          <td>${withIcon(cat, a.name, 22, `<a class="link" href="${href}">${cat === "champions" ? esc(a.name) : hov(cat, a.name)}</a>`)}</td>
+          <td class="num">${orDash(a.n, v => `<a class="link" href="${href}">${v}</a>`)}</td><td class="num">${orDash(a.wr, wrCell)}</td>
           <td class="num">${orDash(a.pick, pct)}</td><td class="num">${orDash(a.kda, v => v.toFixed(2))}</td><td class="num">${orDash(a.avg, fmt)}</td>
-          <td class="num split">${a.an}</td><td class="num">${wrCell(a.awr)}</td><td class="num">${pct(a.apick)}</td></tr>`).join("")}
+          <td class="num split"><a class="link" href="${href}/all">${a.an}</a></td><td class="num">${wrCell(a.awr)}</td><td class="num">${pct(a.apick)}</td></tr>`;
+        }).join("")}
         </tbody></table>`
         : '<p class="empty">Nothing matches. Try a lower Min games or a wider period.</p>'}
       <p class="hint">Win rates from a handful of games swing a lot. Raise Min games to see only steadier numbers:
@@ -481,7 +575,7 @@ function statsTable(view, cat) {
       and Pick rate is ${cat === "champions" ? `the share of all ${allGames} games it was in`
         : `the share of all ${scoped.length} player-games (one per player per game) that had it`}.
       ${cat === "augments" && gameWideGames ? ` Augments every player in a game had are left out (${gameWideGames} games): the game gave them, nobody picked them.` : ""}
-      ${cat === "items" ? ` Items are the six slots at the end of the game. Left out: the trinket, and ${COMPONENTS.size ? "components (items that build into others, like Giant's Belt)" : "nothing else yet: run once with League open to leave components out"}.` : ""}</p>
+      ${cat === "items" ? ` Items are the six slots at the end of the game. Left out: the trinket, and ${COMPONENTS.size ? `components (items that build into others, like Giant's Belt)${STARTERS.size ? ", potions, elixirs and Guardian's items" : ""}` : "nothing else yet: run once with League open to leave components out"}.` : ""}</p>
     </div>`;
   view.querySelectorAll("th.sortable").forEach(th => th.addEventListener("click", () => {
     const k = th.dataset.key;
@@ -522,8 +616,9 @@ function mateStats(key, games, myRow) {
     augs: topCounts(games.flatMap(r => r.augs), 3),
     items: topCounts(games.flatMap(r => [...new Set(KEYS.items(r))].filter(i => !BOOTS.has(i))), 3),
     best: steady[0], worst: steady.length > 1 ? steady[steady.length - 1] : null,
-    bestGame: games.reduce((a, r) => r.kills > a.kills || (r.kills === a.kills && r.deaths < a.deaths) ? r : a),
-    worstGame: games.reduce((a, r) => r.deaths > a.deaths || (r.deaths === a.deaths && r.kills < a.kills) ? r : a),
+    // Most clutch: the longest game won together. Fastest stomp: the shortest game lost.
+    clutch: games.filter(r => r.win).reduce((a, r) => !a || r.minutes > a.minutes ? r : a, null),
+    stomp: games.filter(r => !r.win).reduce((a, r) => !a || r.minutes < a.minutes ? r : a, null),
     last: games.reduce((a, r) => r.t > a ? r.t : a, games[0].t),
   };
 }
@@ -550,13 +645,16 @@ function teammatesView(view) {
     view.innerHTML = intro + `<p class="empty">No teammates with ${MATE_MIN}+ games together match these filters.</p>`;
     return;
   }
-  const name = m => esc(labelOf.get(m.key).split("#")[0]);
   const myWr = mine.filter(r => r.win).length / mine.length;
-  const most = (list, f) => list.reduce((a, m) => f(m) > f(a) ? m : a);
-  const regulars = mates.filter(m => m.n >= 5);
-  const luckiest = regulars.length ? most(regulars, m => m.wr) : null;
-  const kdaKing = most(mates, m => m.kda), hitter = most(mates, m => m.dmg);
-  const gameLine = r => `${r.kills} / ${r.deaths} / ${r.assists} on ${esc(r.champion)}, ${r.win ? "won" : "lost"} <span class="muted">(${day(r.t)})</span>`;
+  // A game together: its length and date, then the teammate's and the selected player's K / D / A.
+  const kdaOn = (who, r) => `${who} ${r.kills} / ${r.deaths} / ${r.assists} <span class="muted">${esc(r.champion)}</span>`;
+  // A whole row that opens the game's page.
+  const gameRow = (m, label, sub, r, none) => r
+    ? `<li class="game-link"><a href="#game/${encodeURIComponent(r.game_id)}" title="Open this game">
+        <span>${label}<br><span class="muted small">${sub}</span></span>
+        <span>${mmss(r.minutes * 60)} <span class="muted">(${day(r.t)})</span> <span class="go">→</span><br>
+          ${kdaOn(esc(labelOf.get(m.key).split("#")[0]), r)} · ${kdaOn(you ? "You" : esc(theirName), myRow.get(r.game_id))}</span></a></li>`
+    : `<li><span>${label}<br><span class="muted small">${sub}</span></span><span class="muted">${none}</span></li>`;
   const champLine = c => `${esc(c.name)}: ${pct(c.wr)} <span class="muted">(${c.w}–${c.n - c.w})</span>`;
   const card = m => {
     const pts = Math.round((m.wr - myWr) * 100);
@@ -573,97 +671,269 @@ function teammatesView(view) {
           <div class="note">of games together</div></div>
       </div>
       <div class="mate-lists">
-        <div><h3>Favourite champions</h3><ol>${m.champs.map(([c, k]) => `<li>${esc(c)} <span class="muted">(${k})</span></li>`).join("")}</ol></div>
+        <div><h3>Favourite champions</h3><ol>${m.champs.map(([c, k]) => `<li>${withIcon("champions", c, 20)} <span class="muted">(${k})</span></li>`).join("")}</ol></div>
         <div><h3>Favourite augments</h3>${m.augs.length
-          ? `<ol>${m.augs.map(([a, k]) => `<li>${hov("augments", a)} <span class="muted">(${k})</span></li>`).join("")}</ol>`
+          ? `<ol>${m.augs.map(([a, k]) => `<li>${withIcon("augments", a, 20, hov("augments", a))} <span class="muted">(${k})</span></li>`).join("")}</ol>`
           : '<p class="muted small">None recorded</p>'}</div>
         <div><h3>Favourite items</h3>${m.items.length
-          ? `<ol>${m.items.map(([i, k]) => `<li>${hov("items", i)} <span class="muted">(${k})</span></li>`).join("")}</ol>`
+          ? `<ol>${m.items.map(([i, k]) => `<li>${withIcon("items", i, 20, hov("items", i))} <span class="muted">(${k})</span></li>`).join("")}</ol>`
           : '<p class="muted small">None recorded</p>'}</div>
       </div>
       <ul class="mate-facts">
         <li><span>Best champion (${CHAMP_MIN}+ games)</span><span>${m.best ? champLine(m.best) : `No champion with ${CHAMP_MIN}+ games yet`}</span></li>
         <li><span>Worst champion (${CHAMP_MIN}+ games)</span><span>${m.worst ? champLine(m.worst) : m.best ? `Only one champion with ${CHAMP_MIN}+ games` : "–"}</span></li>
-        <li><span>Best game</span><span>${gameLine(m.bestGame)}</span></li>
-        <li><span>Roughest game</span><span>${gameLine(m.worstGame)}</span></li>
+        ${gameRow(m, "Most clutch game", "longest win", m.clutch, "No wins together yet")}
+        ${gameRow(m, "Fastest stomp", "shortest loss", m.stomp, "No losses together yet")}
       </ul>
     </div>`;
   };
-  // The selected player's own numbers over the same games (filters applied), for comparison.
-  const myTot = mine.reduce((a, r) => ({ k: a.k + r.kills, d: a.d + r.deaths, a: a.a + r.assists, dmg: a.dmg + r.damage_to_champions }),
-    { k: 0, d: 0, a: 0, dmg: 0 });
-  const yours = you ? "your" : whose();
-  view.innerHTML = intro + `
-    <div class="tiles">
-      ${tile("Most games together", name(mates[0]),
-        `${mates[0].n} of ${yours} ${mine.length} games (${pct(mates[0].n / mine.length)})`)}
-      ${luckiest ? tile("Best win rate together", name(luckiest),
-        `${pct(luckiest.wr)} over ${luckiest.n} games, vs ${yours} ${pct(myWr)} overall`) : ""}
-      ${tile("Highest KDA", name(kdaKing), `${kdaKing.kda.toFixed(2)} together, vs ${yours} ${kda(myTot).toFixed(2)} overall`)}
-      ${tile("Most damage", name(hitter), `${fmt(hitter.dmg)} per game together, vs ${yours} ${fmt(myTot.dmg / mine.length)}`)}
-    </div>
-    <div class="mates">${mates.map(card).join("")}</div>`;
+  view.innerHTML = intro + leaderboards(mine, mates, you ? "You" : theirName, byMate)
+    + `<div class="mates">${mates.map(card).join("")}</div>`;
+}
+
+// ---------- leaderboards ----------
+// The selected player (all their games in the filters) against the teammates shown below
+// (only games together). Top BOARD_TOP; if the selected player isn't in it, their row
+// replaces the last, with their real rank. Ties share a rank (1, 2, 2, 4).
+const BOARD_TOP = 5;
+const sum = (gs, f) => gs.reduce((a, r) => a + (+f(r) || 0), 0);
+const perGame = f => gs => sum(gs, f) / gs.length;
+const bestRow = f => gs => gs.reduce((a, r) => (+f(r) || 0) > (+f(a) || 0) ? r : a);
+// Share of their team's total: sum of the player's f over the team's sum of f, pooled over games.
+const teamOf = r => (byGame.get(r.game_id) || []).filter(p => p.team === r.team);
+const teamShare = (f, g = f) => gs => sum(gs, f) / Math.max(sum(gs, r => sum(teamOf(r), g)), 1);
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+const BOARDS = [
+  { title: "Win rate", kind: "of games", val: perGame(r => r.win), show: pct, games: true },
+  { title: "KDA", kind: "(kills + assists) / deaths",
+    val: gs => kda({ k: sum(gs, r => r.kills), d: sum(gs, r => r.deaths), a: sum(gs, r => r.assists) }), show: v => v.toFixed(2) },
+  { title: "Kills", kind: "per game", val: perGame(r => r.kills), show: v => v.toFixed(1) },
+  { title: "Deaths", kind: "per game", val: perGame(r => r.deaths), show: v => v.toFixed(1) },
+  { title: "Deaths per minute", kind: "total deaths / total minutes",
+    val: gs => sum(gs, r => r.deaths) / Math.max(sum(gs, r => r.minutes), 1), show: v => v.toFixed(2) },
+  { title: "Assists", kind: "per game", val: perGame(r => r.assists), show: v => v.toFixed(1) },
+  { title: "Kill participation", kind: "(kills + assists) / team's kills",
+    val: teamShare(r => r.kills + r.assists, r => r.kills), show: pct },
+  { title: "Damage to champions", kind: "per game", val: perGame(r => r.damage_to_champions), show: fmt },
+  { title: "Damage share", kind: "of team's damage to champions", val: teamShare(r => r.damage_to_champions), show: pct },
+  { title: "True damage", kind: "to champions, per game", val: perGame(r => r.true_damage), show: fmt },
+  { title: "Damage to turrets", kind: "per game", val: perGame(r => r.damage_to_turrets), show: fmt },
+  { title: "Minion farmer", kind: "minions killed, per game", val: perGame(r => r.minions), show: v => v.toFixed(1) },
+  { title: "Damage taken", kind: "per game", val: perGame(r => r.damage_taken), show: fmt },
+  { title: "Damage mitigated", kind: "per game (shields, armor, resists)", val: perGame(r => r.damage_mitigated), show: fmt },
+  { title: "Healing", kind: "per game", val: perGame(r => r.healing), show: fmt },
+  { title: "Gold earned", kind: "per game", val: perGame(r => r.gold), show: fmt },
+  { title: "Crowd control", kind: "seconds on enemies, per game", val: perGame(r => r.cc_time), show: v => v.toFixed(1) + "s" },
+  { title: "First bloods", kind: "share of games", val: perGame(r => r.first_blood), show: pct, count: r => r.first_blood },
+  { title: "Champion variety", kind: "different champions played", val: gs => new Set(gs.map(r => r.champion)).size,
+    show: fmt, games: true },
+  { title: "Pentakills", kind: "total", val: gs => sum(gs, r => r.penta_kills), show: fmt },
+  { title: "Quadra kills", kind: "total", val: gs => sum(gs, r => r.quadra_kills), show: fmt },
+  { title: "Most kills in one game", kind: "single-game best", pick: bestRow(r => r.kills), field: "kills", show: fmt },
+  { title: "Longest killing spree", kind: "single-game best", pick: bestRow(r => r.largest_killing_spree), field: "largest_killing_spree", show: fmt },
+  { title: "Biggest crit", kind: "single-game best", pick: bestRow(r => r.largest_crit), field: "largest_crit", show: fmt },
+  { title: "Longest life", kind: "single-game best", pick: bestRow(r => r.longest_life), field: "longest_life", show: mmss },
+];
+
+function leaderboards(mine, mates, selLabel, byMate) {
+  const people = [{ sel: true, label: selLabel, games: mine },
+    ...mates.map(m => ({ label: labelOf.get(m.key).split("#")[0], games: byMate.get(m.key) }))];
+  const board = (title, kind, entries) => {
+    entries.sort((a, b) => b.v - a.v || b.n - a.n || a.label.localeCompare(b.label));
+    entries.forEach(e => e.rank = 1 + entries.filter(o => o.v > e.v).length);
+    let top = entries.filter(e => e.v > 0 || e.sel);
+    const sel = top.find(e => e.sel);
+    top = top.slice(0, BOARD_TOP);
+    if (sel && !top.includes(sel) && top.length === BOARD_TOP) top[BOARD_TOP - 1] = sel;
+    const body = entries[0].v > 0
+      ? `<ol class="board-rows">${top.map(e => `<li class="${e.sel ? "me" : ""}">
+          <span class="rank">${e.rank}</span><span class="who">${esc(e.label)}${e.detail ? ` <span class="muted">${e.detail}</span>` : ""}</span>
+          <span class="val">${e.text}</span></li>`).join("")}</ol>`
+      : '<p class="muted small">Nobody yet</p>';
+    return `<div class="card board"><h3>${title}</h3><div class="muted small">${kind}</div>${body}</div>`;
+  };
+  const together = board("Games together", "teammates only",
+    people.filter(p => !p.sel).map(p => ({ ...p, n: p.games.length, v: p.games.length,
+      text: fmt(p.games.length), detail: `(${pct(p.games.length / mine.length)})` })));
+  const boards = BOARDS.map(b => board(b.title, b.kind, people.map(p => {
+    const e = { ...p, n: p.games.length };
+    if (b.pick) {
+      const r = b.pick(p.games);
+      e.v = +r[b.field] || 0;
+      e.detail = e.v ? `<a class="link" href="#game/${encodeURIComponent(r.game_id)}">${esc(r.champion)}</a>` : "";
+    } else {
+      e.v = b.val(p.games);
+      if (b.games) e.detail = `(${e.n} g)`;
+      if (b.count) e.detail = `(${p.games.filter(b.count).length})`;
+    }
+    e.text = b.show(e.v);
+    return e;
+  })));
+  return `<h2 class="section">Leaderboards</h2>
+    <p class="sub">${esc(selLabel)} over ${selLabel === "You" ? "your" : "their"} ${mine.length} games, each teammate over games together.
+      Top ${BOARD_TOP}; if ${selLabel === "You" ? "you're" : "they're"} not in it, row ${BOARD_TOP} shows ${selLabel === "You" ? "your" : "their"} place.</p>
+    <div class="boards">${together}${boards.join("")}</div>
+    <h2 class="section">Teammates</h2>`;
 }
 
 function result(r) {
   return `<span class="dot ${r.win ? "win" : "loss"}"></span>${r.win ? "Win" : "Loss"}`;
 }
-function scoreboard(gameId) {
-  const players = byGame.get(gameId) || [];
-  const shared = players.length && players[0].gameWide.length
-    ? `<p class="muted small" style="margin:0 0 4px">Every player had: ${players[0].gameWide.map(a => hov("augments", a)).join(", ")} (given by the game, not picked)</p>` : "";
-  return shared + [100, 200].map(team => {
-    const side = players.filter(p => p.team === team).sort((a, b) => b.damage_to_champions - a.damage_to_champions);
-    if (!side.length) return "";
-    return `<h3>${team === 100 ? "Blue" : "Red"} side, ${side[0].win ? "won" : "lost"}</h3>
-      <table><thead><tr><th>Player</th><th>Champion</th><th class="num">K / D / A</th><th class="num">Damage</th>
-      <th class="num">Taken</th><th class="num">Healing</th><th>Augments</th><th>Items</th></tr></thead><tbody>
-      ${side.map(p => `<tr class="${isSel(p) ? "me" : ""}"><td>${esc(p.player)}</td><td>${esc(p.champion)}</td>
-        <td class="num">${p.kills} / ${p.deaths} / ${p.assists}</td><td class="num">${fmt(p.damage_to_champions)}</td>
-        <td class="num">${fmt(p.damage_taken)}</td><td class="num">${fmt(p.healing)}</td>
-        <td class="small">${p.augs.map(a => hov("augments", a)).join("<br>")}</td><td class="small">${p.items.map(i => hov("items", i)).join(", ")}</td></tr>`).join("")}
-      </tbody></table>`;
-  }).join("");
-}
-
+// ---------- games list ----------
+// #games lists the selected player's games. #games/<kind>/<name> keeps only games where
+// they had that champion, augment or item; adding /all lists every player who had it,
+// in every game in the data. A row opens the game page.
+const FILTER_KINDS = { champion: "Champion", augment: "Augment", item: "Item" };
+const hasIt = (r, f) => f.kind === "champion" ? r.champion === f.name
+  : f.kind === "augment" ? r.augs.includes(f.name) || r.gameWide.includes(f.name) : r.items.includes(f.name);
 function gamesView(view) {
-  const list = myGames().reverse()
-    .filter(g => !state.q || (byGame.get(g.game_id) || [g]).some(r => matches(r, state.q)));
-  view.innerHTML = `
-    <p class="sub" style="margin-top:16px">${list.length} games, newest first. Click a game for the full scoreboard. Search also finds games by any player, champion, augment or item in them.</p>
+  const f = state.filter, all = !!(f && f.all);
+  let list = all ? rows.filter(inScope).sort((a, b) => b.t - a.t) : myGames().reverse();
+  if (f) list = list.filter(r => hasIt(r, f));
+  list = list.filter(g => !state.q || (byGame.get(g.game_id) || [g]).some(r => matches(r, state.q)));
+  const here = f ? `games/${f.kind}/${encodeURIComponent(f.name)}` : "";
+  const chip = f ? `<div class="chips">
+      <span class="chip">${FILTER_KINDS[f.kind]}: <b>${esc(f.name)}</b> <a href="#games" title="Clear">✕</a></span>
+      <span class="seg"><a href="#${here}" class="${all ? "" : "on"}">${whose() === "my" ? "My" : whose()} games</a><a href="#${here}/all" class="${all ? "on" : ""}">Every player</a></span>
+    </div>` : "";
+  view.innerHTML = chip + `
+    <p class="sub" style="margin-top:${f ? 8 : 16}px">${list.length} ${all ? "player-games" : "games"}, newest first. Click a game to open it. Search also finds games by any player, champion, augment or item in them.</p>
     <div class="card" style="margin-top:0">
-      ${list.length ? `<table><thead><tr><th>Date</th><th>Champion</th><th>Result</th><th class="num">K / D / A</th>
-        <th class="num">Damage</th><th class="num">Minutes</th><th>Augments</th></tr></thead><tbody>
-        ${list.map(g => `<tr class="click${state.open === g.game_id ? " open" : ""}" data-game="${g.game_id}">
-          <td>${esc(g.date)}</td><td>${esc(g.champion)}</td><td>${result(g)}</td>
+      ${list.length ? `<table><thead><tr><th>Date</th>${all ? "<th>Player</th>" : ""}<th>Champion</th><th>Result</th><th class="num">K / D / A</th>
+        <th class="num">Damage</th><th class="num">Length</th><th>Augments</th><th>Items</th></tr></thead><tbody>
+        ${list.map(g => `<tr class="click${all && isSel(g) ? " me" : ""}" data-game="${esc(g.game_id)}">
+          <td>${esc(g.date)}</td>${all ? `<td>${esc(g.player)}</td>` : ""}<td>${withIcon("champions", g.champion, 22)}</td><td>${result(g)}</td>
           <td class="num">${g.kills} / ${g.deaths} / ${g.assists}</td><td class="num">${fmt(g.damage_to_champions)}</td>
-          <td class="num">${g.minutes}</td><td class="small">${g.augs.map(a => hov("augments", a)).join(", ")}</td></tr>
-          ${state.open === g.game_id ? `<tr class="detail"><td colspan="7">${scoreboard(g.game_id)}</td></tr>` : ""}`).join("")}
+          <td class="num">${mmss(g.minutes * 60)}</td><td><div class="icons">${g.augs.map(a => iconOr("augments", a, 22)).join("")}</div></td>
+          <td><div class="icons">${g.items.map(i => iconOr("items", i, 22)).join("")}</div></td></tr>`).join("")}
         </tbody></table>` : '<p class="empty">No games match.</p>'}
     </div>`;
-  view.querySelectorAll("tr.click").forEach(tr => tr.addEventListener("click", () => {
-    const id = tr.dataset.game;
-    state.open = state.open === id ? null : id; // game ids are strings throughout
-    render();
+  view.querySelectorAll("tr.click").forEach(tr => tr.addEventListener("click", e => {
+    if (!e.target.closest("a")) location.hash = "game/" + tr.dataset.game;
   }));
 }
 
+// ---------- game page (#game/<id>) ----------
+// Links to the games list filtered to one champion, augment or item.
+const gamesLink = (kind, name, inner) =>
+  `<a class="link" href="#games/${kind}/${encodeURIComponent(name)}">${inner === undefined ? esc(name) : inner}</a>`;
+// Damage types, in the palette's fixed order: magic, physical, true.
+const DMG_TYPES = [["magic_damage", "Magic", "var(--magic)"], ["physical_damage", "Physical", "var(--physical)"], ["true_damage", "True", "var(--true)"]];
+function damageBar(p, max) {
+  const parts = DMG_TYPES.filter(([k]) => p[k] > 0);
+  const tip = DMG_TYPES.map(([k, l]) => `${l} ${fmt(p[k] || 0)}`).join(" · ");
+  return `<div class="dmg" title="${tip}">
+    <span class="n">${fmt(p.damage_to_champions)}</span>
+    <span class="dbar" style="width:${(p.damage_to_champions / Math.max(max, 1)) * 100}%">${parts.length
+      ? parts.map(([k, , c]) => `<span style="flex:${p[k]};background:${c}"></span>`).join("")
+      : '<span style="flex:1;background:var(--series)"></span>'}</span></div>`;
+}
+const GAME_STATS = [
+  ["Kills", p => p.kills], ["Deaths", p => p.deaths], ["Assists", p => p.assists],
+  ["Kill participation", p => (p.kills + p.assists) / Math.max(sum(teamOf(p), q => q.kills), 1), pct],
+  ["Largest killing spree", p => p.largest_killing_spree], ["Largest multi-kill", p => p.largest_multikill],
+  ["Double kills", p => p.double_kills], ["Triple kills", p => p.triple_kills],
+  ["Quadra kills", p => p.quadra_kills], ["Pentakills", p => p.penta_kills],
+  ["First blood", p => +p.first_blood, v => v ? "✓" : ""],
+  ["Damage to champions", p => p.damage_to_champions, fmt],
+  ["Physical damage", p => p.physical_damage, fmt], ["Magic damage", p => p.magic_damage, fmt], ["True damage", p => p.true_damage, fmt],
+  ["Damage share", p => p.damage_to_champions / Math.max(sum(teamOf(p), q => q.damage_to_champions), 1), pct],
+  ["Damage taken", p => p.damage_taken, fmt], ["Damage mitigated", p => p.damage_mitigated, fmt],
+  ["Healing", p => p.healing, fmt], ["Crowd control (s)", p => p.cc_time, fmt],
+  ["Damage to turrets", p => p.damage_to_turrets, fmt], ["Largest crit", p => p.largest_crit, fmt],
+  ["Gold earned", p => p.gold, fmt], ["Minions killed", p => p.minions, fmt],
+  ["Level", p => p.level], ["Longest life", p => p.longest_life, mmss],
+];
+function gameView(view, id) {
+  const ps = byGame.get(id);
+  if (!ps) { view.innerHTML = '<p class="empty">That game isn\'t in the data.</p>'; return; }
+  const g = ps[0], sel = ps.find(isSel);
+  const teams = [100, 200].map(t => ps.filter(p => p.team === t)
+    .sort((a, b) => b.damage_to_champions - a.damage_to_champions)).filter(s => s.length);
+  const maxDmg = Math.max(...ps.map(p => p.damage_to_champions));
+  const sideName = t => t === 100 ? "Blue" : "Red";
+  const ended = g.early_surrender ? "early surrender" : g.surrender ? "surrender" : "";
+  const winners = teams.find(s => s[0].win);
+  const headline = sel ? (sel.win ? "Victory" : "Defeat") : winners ? `${sideName(winners[0].team)} side won` : "Game";
+  const score = teams.map(s => `${sideName(s[0].team)} ${sum(s, p => p.kills)}`).join(" – ");
+  const shared = g.gameWide.length
+    ? `<p class="muted small">Every player had: ${g.gameWide.map(a => withIcon("augments", a, 18, hov("augments", a))).join(", ")} (given by the game, not picked)</p>` : "";
+  const teamTable = s => {
+    const kills = Math.max(sum(s, p => p.kills), 1);
+    return `<div class="card team-card">
+      <div class="team-head"><h2><span class="dot ${s[0].win ? "win" : "loss"}"></span>${sideName(s[0].team)} side · ${s[0].win ? "Victory" : "Defeat"}</h2>
+        <span class="muted small">${sum(s, p => p.kills)} kills · ${fmt(sum(s, p => p.gold))} gold · ${fmt(sum(s, p => p.damage_to_champions))} damage</span></div>
+      <table class="board-table"><thead><tr><th>Champion</th><th>Player</th><th class="num">K / D / A</th><th>Damage to champions</th>
+        <th class="num">Taken</th><th class="num">Gold</th><th class="num">CS</th><th>Augments</th><th>Items</th></tr></thead><tbody>
+      ${s.map(p => `<tr class="${isSel(p) ? "me" : ""}">
+        <td><div class="champ">${icon("champions", p.champion, 36)}
+          <span class="spells">${[p.spell1, p.spell2].filter(Boolean).map(s => icon("spells", s, 17)).join("")}</span>
+          <span>${gamesLink("champion", p.champion)}<div class="muted small">Level ${p.level}</div></span></div></td>
+        <td>${esc(p.player)}</td>
+        <td class="num">${p.kills} / ${p.deaths} / ${p.assists}<div class="muted small">${pct((p.kills + p.assists) / kills)} KP</div></td>
+        <td>${damageBar(p, maxDmg)}</td>
+        <td class="num">${fmt(p.damage_taken)}</td><td class="num">${fmt(p.gold)}</td><td class="num">${fmt(p.minions || 0)}</td>
+        <td><div class="icons">${p.augs.map(a => gamesLink("augment", a, iconOr("augments", a, 26))).join("")}</div></td>
+        <td><div class="icons">${p.items.map(i => gamesLink("item", i, iconOr("items", i, 26))).join("")}${p.item7
+          ? `<span class="trinket">${gamesLink("item", p.item7, iconOr("items", p.item7, 26))}</span>` : ""}</div></td></tr>`).join("")}
+      </tbody></table></div>`;
+  };
+  const order = teams.flat();
+  const statRows = GAME_STATS.map(([label, f, show = String]) => {
+    const vals = order.map(p => +f(p) || 0), top = Math.max(...vals);
+    return `<tr><td>${label}</td>${vals.map((v, i) => `<td class="num${i === teams[0].length ? " split" : ""}${top > 0 && v === top ? " top" : ""}${isSel(order[i]) ? " me-col" : ""}">${v ? show(v) : `<span class="muted">${show(0)}</span>`}</td>`).join("")}</tr>`;
+  }).join("");
+  view.innerHTML = `
+    <p style="margin:16px 0 0"><a class="link" href="#games" onclick="return goBack()">← Back</a></p>
+    <div class="game-head">
+      <h2 class="game-result ${sel ? (sel.win ? "won" : "lost") : ""}">${headline}</h2>
+      <span class="muted">${esc(g.date)} · ${mmss(g.minutes * 60)}${ended ? ` (${ended})` : ""} · patch ${esc(g.patch)} · ${score}</span>
+    </div>
+    ${shared}
+    <div class="legend small muted">Damage: ${DMG_TYPES.map(([, l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}
+      <span>· click a champion, augment or item for every game with it</span></div>
+    ${teams.map(teamTable).join("")}
+    <div class="card"><h2>Stats</h2><p class="sub">Highest in the game in bold.</p>
+      <div class="scroll"><table class="stat-table"><thead><tr><th></th>${order.map((p, i) =>
+        `<th class="num${i === teams[0].length ? " split" : ""}${isSel(p) ? " me-col" : ""}">${icon("champions", p.champion, 28)}<div>${esc(p.champion)}</div><div class="muted small">${esc(p.player)}</div></th>`).join("")}</tr></thead>
+      <tbody>${statRows}</tbody></table></div></div>`;
+}
+let navs = 0;  // in-page navigations, so Back can use the browser's history
+function goBack() {
+  if (navs > 0) { history.back(); return false; }
+  return true;
+}
+
+// ---------- routing ----------
+// #<tab>, #game/<id>, #games/<kind>/<name>[/all]
+const TABS = ["overview", "champions", "augments", "items", "games", "teammates"];
+function fromHash() {
+  const parts = location.hash.slice(1).split("/").map(s => { try { return decodeURIComponent(s); } catch { return s; } });
+  state.game = null; state.filter = null;
+  let tab = parts[0];
+  if (tab === "game" && parts[1]) { state.game = parts[1]; tab = "games"; }
+  else if (tab === "games" && FILTER_KINDS[parts[1]] && parts[2]) state.filter = { kind: parts[1], name: parts[2], all: parts[3] === "all" };
+  if (!TABS.includes(tab)) tab = state.tab;
+  if (tab !== state.tab) state.sort = { key: tab === "games" ? "t" : "n", dir: -1 };
+  state.tab = tab;
+}
 function render() {
-  history.replaceState(null, "", "#" + state.tab);
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === state.tab));
   const view = $("view");
-  if (state.tab === "overview") overview(view);
+  if (state.game) gameView(view, state.game);
+  else if (state.tab === "overview") overview(view);
   else if (state.tab === "games") gamesView(view);
   else if (state.tab === "teammates") teammatesView(view);
   else statsTable(view, state.tab);
 }
+window.addEventListener("hashchange", () => { navs++; fromHash(); render(); window.scrollTo(0, 0); });
 let resizeTimer;
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => { if (state.tab === "overview") render(); }, 150);
+  resizeTimer = setTimeout(() => { if (state.tab === "overview" && !state.game) render(); }, 150);
 });
-const fromHash = location.hash.slice(1);
-if (["overview", "champions", "augments", "items", "games", "teammates"].includes(fromHash)) state.tab = fromHash;
+if (!location.hash) history.replaceState(null, "", "#overview");
+fromHash();
 render();
 </script>
 </body>

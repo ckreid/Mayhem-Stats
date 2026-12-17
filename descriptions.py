@@ -263,6 +263,12 @@ def is_component(item):
     return bool(item.get("to")) and not upgraded_boots
 
 
+def is_starter(item):
+    """Potions, elixirs (the client's "Consumable" category) and ARAM's Guardian's items:
+    bought for the start of a game, not part of a build."""
+    return "Consumable" in (item.get("categories") or []) or str(item.get("name", "")).startswith("Guardian's")
+
+
 def patch_key(patch):
     return tuple(int(p) for p in patch.split(".") if p.isdigit())
 
@@ -285,6 +291,7 @@ def fetch(get):
             if (x.get("description") or "").strip():
                 entry["text"] = to_html(x["description"])
             entry["component"] = is_component(x)
+            entry["starter"] = is_starter(x)
             entry["boots"] = "Boots" in (x.get("categories") or [])  # basic Boots and all built from them
         for a in get("/lol-game-data/assets/v1/cherry-augments.json"):
             if a.get("rarity") in RARITY:
@@ -345,3 +352,9 @@ def component_names():
     """Names of items that build into others, as mayhem.csv shows them. Empty until a run
     with League open has saved the item data."""
     return {name for name, e in for_dashboard()["items"].items() if e.get("component")}
+
+
+def starter_names():
+    """Names of potions, elixirs and Guardian's items (see is_starter). Empty until a run
+    with League open has saved the item data."""
+    return {name for name, e in for_dashboard()["items"].items() if e.get("starter")}

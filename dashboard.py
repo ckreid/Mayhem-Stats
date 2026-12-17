@@ -8,7 +8,7 @@ import csv, json, sys, webbrowser
 from datetime import datetime
 from pathlib import Path
 
-import descriptions, mayhem
+import descriptions, icons, mayhem
 
 HERE = Path(__file__).resolve().parent
 SOURCE = mayhem.OUTPUT
@@ -16,11 +16,14 @@ TEMPLATE = HERE / "dashboard_template.html"
 OUTPUT = HERE / "dashboard.html"
 PLACEHOLDER = "/*DATA*/null"
 INTS = {"queue", "team", "kills", "deaths", "assists", "level", "gold",
-        "damage_to_champions", "damage_taken", "healing"}
+        "damage_to_champions", "damage_taken", "healing", "damage_mitigated",
+        "cc_time", "physical_damage", "magic_damage", "true_damage", "damage_to_turrets", "minions", "double_kills", "triple_kills", "quadra_kills", "penta_kills",
+        "largest_killing_spree", "largest_multikill", "largest_crit", "longest_life"}
+BOOLS = {"win", "first_blood", "surrender", "early_surrender"}
 
 
 def convert(column, value):
-    if column == "win":
+    if column in BOOLS:
         return value == "True"
     if column in INTS:
         return int(value) if value else 0
@@ -43,6 +46,7 @@ def main():
         "built": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "me": mayhem.my_names(),  # from config.ini; the page picks the player from these
         "descs": descriptions.for_dashboard(),  # hover text for augments and items
+        "icons": icons.for_dashboard(),  # data URIs, so the page works offline as one file
         "columns": columns,
         "rows": [[convert(c, r[c]) for c in columns] for r in rows],
     }

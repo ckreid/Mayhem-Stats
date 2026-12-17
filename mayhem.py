@@ -184,8 +184,11 @@ def write_csv(path, rows):
     log.info("Wrote %d rows to %s", len(rows), path.name)
 
 
-def main():
-    paths = [Path(sys.argv[1])] if len(sys.argv) > 1 else LOCKFILES
+def main(lockfile_arg=None):
+    """lockfile_arg: a lockfile path, else the first command-line argument, else the usual places."""
+    if lockfile_arg is None and len(sys.argv) > 1 and not sys.argv[1].startswith("--"):
+        lockfile_arg = sys.argv[1]
+    paths = [Path(lockfile_arg)] if lockfile_arg else LOCKFILES
     lockfile = next((p for p in paths if p.is_file()), None)
     if not lockfile:
         sys.exit("No lockfile found. Is League open? Otherwise pass its path as an argument.")

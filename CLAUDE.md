@@ -31,6 +31,11 @@ and compute champion / item / augment win rates. Python 3.8+, standard library o
    10-player scoreboard). Filters: patch, period, min games, search. `#tab` in the URL
    opens a tab, so headless Edge can screenshot each one.
 
+Entry point: `py run.py` (or double-click `Mayhem Stats.bat`) runs steps 1, 2 and 4 in
+order by calling each script's `main()`. If the client isn't reachable it carries on with
+saved data. Flags: `--offline`, `--no-open`, or a lockfile path. `README.md` is for people
+the tool is shared with (non-developers); keep it in plain language.
+
 ## Known data quirks
 
 - The client's augment data gives some ids a blank name (3176 is `"   "`). `names()` now

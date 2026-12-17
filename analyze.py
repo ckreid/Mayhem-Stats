@@ -8,7 +8,7 @@ import csv, sys
 from collections import defaultdict
 from pathlib import Path
 
-import mayhem
+import descriptions, mayhem
 
 HERE = Path(__file__).resolve().parent
 AUGMENTS = [f"augment{n}" for n in range(1, 7)]
@@ -67,9 +67,19 @@ def main():
     if shared:
         games = sum(bool(augs) for augs in game_wide.values())
         print(f"Left out of augment stats, every player had them: {', '.join(shared)} ({games} games)")
+    components = descriptions.component_names()
+    if components:
+        print(f"Left out of item stats: {len(components)} components (items that build into others)")
+    else:
+        print("No item data saved yet, so components stay in the item stats. Run once with League open.")
+    skips = {
+        "augments": lambda row: game_wide.get(row["game_id"], ()),
+        "items": lambda row: components,
+        "champions": lambda row: (),
+    }
     for who, rows in data.items():
         for category, columns in CATEGORIES.items():
-            skip = (lambda row: game_wide.get(row["game_id"], ())) if category == "augments" else (lambda row: ())
+            skip = skips[category]
             results = summarise(rows, columns, skip)
             if not results:
                 continue

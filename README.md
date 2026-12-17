@@ -29,7 +29,7 @@ mode). Games older than that can't be fetched, so anything not saved by then is 
 - **dashboard.html** — win rate over time and by patch; sortable tables for champions,
   augments and items; every game with its full scoreboard. Pick any player you've played
   with often to see their stats instead of yours. Hover over an augment or item to read
-  what it does.
+  what it does. The Teammates tab sums up the people you play with most.
 - **stats/** — the same numbers as spreadsheets.
 - **mayhem.csv** — every player in every game, one row each.
 

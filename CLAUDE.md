@@ -31,13 +31,22 @@ and compute champion / item / augment win rates. Python 3.8+, standard library o
    Champions / Augments / Items / Games, filters for patch, period, min games, search.
    Stat tables are one view: the selected player's games / win rate / pick rate / KDA /
    damage, then an "All games" group over every row in the data: Picks (player-picks),
-   Win rate (of those picks), Pick rate (share of games where at least one player had
-   it, not per player, which would cap at 10%). All games covers every row in the
+   Win rate (of those picks), Pick rate: champions = share of games it was in (per player
+   would cap at 10%); augments and items = share of player-games, since several players
+   in one game can take the same one. Item stats (dashboard and `analyze.py`) leave out
+   components: `descriptions.is_component()` = has `to` (builds into something), except
+   upgraded boots (category Boots with a `from`); scoreboards still show them. All games covers every row in the
    data, not only games the selected player was in, so it grows with merged data.
    Rows are every name in the data (player cells show a dash if the player never had it).
    Min games (default 0) filters on the side being sorted: the player's games for their
    columns, All games picks for All games columns and for sorting by name.
    `#tab` in the URL opens a tab, so headless Edge can screenshot each one.
+   Teammates tab (`teammatesView`): the top 10 players on the selected player's team in 3+
+   games (`MATE_MIN`, `MATE_TOP`); every stat uses only games together on the same team.
+   Highlight tiles, then a card each: win rate together vs the player's average, KDA,
+   damage, team's top damage %, out-damaged the player %, top 3 champions / augments, best
+   and worst champion with 5+ games (`CHAMP_MIN`), top 3 items (no components, no boots:
+   `descriptions.json` item flag `boots` = client category "Boots"), best / roughest game.
 
 Entry point: `py run.py` (or double-click `Mayhem Stats.bat`) runs fetch, build, analyze,
 dashboard. If the client isn't reachable it builds from saved data. Flags: `--offline`,

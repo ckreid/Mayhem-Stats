@@ -98,6 +98,24 @@ tbody tr.click:hover, tbody tr.open { background: var(--hover); }
 .detail td { background: var(--hover); padding: 12px 16px 16px; }
 .detail h3 { font-size: 13px; margin: 8px 0 4px; font-weight: 600; }
 .empty { color: var(--ink-2); padding: 24px 0; text-align: center; }
+.mates { display: grid; grid-template-columns: repeat(auto-fill, minmax(500px, 1fr)); gap: 16px; margin-top: 16px; }
+@media (max-width: 600px) { .mates { grid-template-columns: 1fr; } }
+.mate { margin-top: 0; }
+.mate-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.mate-head h2 { font-size: 17px; }
+.mate-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+.mate-stats > div { background: var(--hover); border-radius: 8px; padding: 8px 10px; }
+.mate-stats .label { color: var(--ink-2); font-size: 12px; }
+.mate-stats .value { font-size: 18px; font-weight: 600; }
+.mate-stats .note { color: var(--ink-2); font-size: 11px; }
+.mate-lists { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 16px; }
+.mate-lists h3 { font-size: 12px; color: var(--ink-2); font-weight: 500; margin: 8px 0 4px; }
+.mate-lists ol { margin: 0; padding-left: 18px; }
+.mate-lists li { margin: 2px 0; }
+.mate-facts { margin: 10px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--grid); }
+.mate-facts li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--grid); }
+.mate-facts li span:first-child { color: var(--ink-2); }
+.mate-facts li span:last-child { text-align: right; }
 .hint { color: var(--ink-2); font-size: 12px; margin-top: 10px; }
 </style>
 </head>
@@ -127,6 +145,7 @@ tbody tr.click:hover, tbody tr.open { background: var(--hover); }
     <button data-tab="augments">Augments</button>
     <button data-tab="items">Items</button>
     <button data-tab="games">Games</button>
+    <button data-tab="teammates">Teammates</button>
   </div>
 
   <div id="view"></div>
@@ -241,7 +260,11 @@ $("tabs").addEventListener("click", e => {
 });
 
 // ---------- aggregation ----------
-const KEYS = { champions: r => [r.champion], augments: r => r.augs, items: r => r.items };
+// Items that build into others (Giant's Belt, basic Boots) aren't end items: kept out of
+// the item stats, still shown in scoreboards. Flagged by descriptions.is_component().
+const COMPONENTS = new Set(Object.entries(DESCS.items || {}).filter(([, d]) => d.component).map(([name]) => name));
+const BOOTS = new Set(Object.entries(DESCS.items || {}).filter(([, d]) => d.boots).map(([name]) => name));
+const KEYS = { champions: r => [r.champion], augments: r => r.augs, items: r => r.items.filter(i => !COMPONENTS.has(i)) };
 function aggregate(list, keysOf) {
   const m = new Map();
   for (const r of list) {
@@ -415,7 +438,9 @@ function statsTable(view, cat) {
       return { name: e.name,
         n: a ? a.n : null, wr: a ? a.w / a.n : null, pick: a ? a.n / base.length : null,
         kda: a ? kda(a) : null, avg: a ? a.dmg / a.n : null,
-        an: e.n, awr: e.w / e.n, apick: e.games.size / allGames };
+        // Champions: share of games (one player per champion per game). Augments and items:
+        // share of player-games, since several players in a game can take the same one.
+        an: e.n, awr: e.w / e.n, apick: cat === "champions" ? e.games.size / allGames : e.n / scoped.length };
     });
   // Min games applies to the side being sorted: the player's games, or picks in all games.
   const { key, dir } = state.sort;
@@ -453,15 +478,131 @@ function statsTable(view, cat) {
       it counts the side you sort by (the player's games, or picks in all games; sorting by name uses picks).
       A dash means the player never had it.
       All games covers every game in the data: Picks counts every player who had it, Win rate is theirs,
-      and Pick rate is the share of all ${allGames} games where at least one player had it.
+      and Pick rate is ${cat === "champions" ? `the share of all ${allGames} games it was in`
+        : `the share of all ${scoped.length} player-games (one per player per game) that had it`}.
       ${cat === "augments" && gameWideGames ? ` Augments every player in a game had are left out (${gameWideGames} games): the game gave them, nobody picked them.` : ""}
-      ${cat === "items" ? " Items are the six slots at the end of the game; the trinket is left out." : ""}</p>
+      ${cat === "items" ? ` Items are the six slots at the end of the game. Left out: the trinket, and ${COMPONENTS.size ? "components (items that build into others, like Giant's Belt)" : "nothing else yet: run once with League open to leave components out"}.` : ""}</p>
     </div>`;
   view.querySelectorAll("th.sortable").forEach(th => th.addEventListener("click", () => {
     const k = th.dataset.key;
     state.sort = { key: k, dir: state.sort.key === k ? -state.sort.dir : (k === "name" ? 1 : -1) };
     render();
   }));
+}
+
+// ---------- teammates ----------
+// Players on the selected player's team in MATE_MIN+ games. Every stat uses only the
+// games they played together, on the same team. Patch, period and search filters apply.
+const MATE_MIN = 3, MATE_TOP = 10, CHAMP_MIN = 5;
+
+function topCounts(values, k) {
+  const c = new Map();
+  for (const v of values) c.set(v, (c.get(v) || 0) + 1);
+  return [...c].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).slice(0, k);
+}
+
+function mateStats(key, games, myRow) {
+  const n = games.length, w = games.filter(r => r.win).length;
+  const tot = games.reduce((a, r) => ({ k: a.k + r.kills, d: a.d + r.deaths, a: a.a + r.assists, dmg: a.dmg + r.damage_to_champions }),
+    { k: 0, d: 0, a: 0, dmg: 0 });
+  const teamTop = r => (byGame.get(r.game_id) || []).every(p => p.team !== r.team || p.damage_to_champions <= r.damage_to_champions);
+  const champs = new Map();
+  for (const r of games) {
+    const c = champs.get(r.champion) || { n: 0, w: 0 };
+    c.n++; c.w += r.win;
+    champs.set(r.champion, c);
+  }
+  const steady = [...champs].filter(([, c]) => c.n >= CHAMP_MIN)
+    .map(([name, c]) => ({ name, ...c, wr: c.w / c.n })).sort((a, b) => b.wr - a.wr || b.n - a.n);
+  return {
+    key, n, w, wr: w / n, kda: kda(tot), dmg: tot.dmg / n,
+    outdamaged: games.filter(r => r.damage_to_champions > myRow.get(r.game_id).damage_to_champions).length / n,
+    topDamage: games.filter(teamTop).length / n,
+    champs: topCounts(games.map(r => r.champion), 3),
+    augs: topCounts(games.flatMap(r => r.augs), 3),
+    items: topCounts(games.flatMap(r => [...new Set(KEYS.items(r))].filter(i => !BOOTS.has(i))), 3),
+    best: steady[0], worst: steady.length > 1 ? steady[steady.length - 1] : null,
+    bestGame: games.reduce((a, r) => r.kills > a.kills || (r.kills === a.kills && r.deaths < a.deaths) ? r : a),
+    worstGame: games.reduce((a, r) => r.deaths > a.deaths || (r.deaths === a.deaths && r.kills < a.kills) ? r : a),
+    last: games.reduce((a, r) => r.t > a ? r.t : a, games[0].t),
+  };
+}
+
+function teammatesView(view) {
+  const mine = myGames();
+  const myRow = new Map(mine.map(r => [r.game_id, r]));
+  const byMate = new Map();
+  for (const r of rows) {
+    const me = myRow.get(r.game_id);
+    if (!me || isSel(r) || r.team !== me.team) continue;
+    if (!byMate.has(r.key)) byMate.set(r.key, []);
+    byMate.get(r.key).push(r);
+  }
+  const mates = [...byMate].filter(([, g]) => g.length >= MATE_MIN)
+    .filter(([k]) => !state.q || labelOf.get(k).toLowerCase().includes(state.q))
+    .sort((a, b) => b[1].length - a[1].length).slice(0, MATE_TOP)
+    .map(([key, games]) => mateStats(key, games, myRow));
+  const you = whose() === "my";
+  const theirName = you ? "" : labelOf.get(state.player).split("#")[0];
+  const intro = `<p class="sub" style="margin-top:16px">The ${MATE_TOP} players most often on ${you ? "your" : whose()} team,
+    with ${MATE_MIN}+ games together. Everything counts only the games ${you ? "you" : "they"} played together.</p>`;
+  if (!mates.length) {
+    view.innerHTML = intro + `<p class="empty">No teammates with ${MATE_MIN}+ games together match these filters.</p>`;
+    return;
+  }
+  const name = m => esc(labelOf.get(m.key).split("#")[0]);
+  const myWr = mine.filter(r => r.win).length / mine.length;
+  const most = (list, f) => list.reduce((a, m) => f(m) > f(a) ? m : a);
+  const regulars = mates.filter(m => m.n >= 5);
+  const luckiest = regulars.length ? most(regulars, m => m.wr) : null;
+  const kdaKing = most(mates, m => m.kda), hitter = most(mates, m => m.dmg);
+  const gameLine = r => `${r.kills} / ${r.deaths} / ${r.assists} on ${esc(r.champion)}, ${r.win ? "won" : "lost"} <span class="muted">(${day(r.t)})</span>`;
+  const champLine = c => `${esc(c.name)}: ${pct(c.wr)} <span class="muted">(${c.w}–${c.n - c.w})</span>`;
+  const card = m => {
+    const pts = Math.round((m.wr - myWr) * 100);
+    return `<div class="card mate">
+      <div class="mate-head"><h2>${esc(labelOf.get(m.key))}</h2>
+        <span class="muted small">${m.n} games together · ${m.w}–${m.n - m.w} · last ${day(m.last)}</span></div>
+      <div class="mate-stats">
+        <div><div class="label">Win rate together</div><div class="value">${pct(m.wr)}</div>
+          <div class="note">${pts >= 0 ? "+" : ""}${pts} pts vs ${you ? "your" : whose()} average</div></div>
+        <div><div class="label">KDA</div><div class="value">${m.kda.toFixed(2)}</div></div>
+        <div><div class="label">Damage / game</div><div class="value">${fmt(m.dmg)}</div>
+          <div class="note">team's top damage in ${pct(m.topDamage)}</div></div>
+        <div><div class="label">Out-damaged ${you ? "you" : esc(theirName)}</div><div class="value">${pct(m.outdamaged)}</div>
+          <div class="note">of games together</div></div>
+      </div>
+      <div class="mate-lists">
+        <div><h3>Favourite champions</h3><ol>${m.champs.map(([c, k]) => `<li>${esc(c)} <span class="muted">(${k})</span></li>`).join("")}</ol></div>
+        <div><h3>Favourite augments</h3>${m.augs.length
+          ? `<ol>${m.augs.map(([a, k]) => `<li>${hov("augments", a)} <span class="muted">(${k})</span></li>`).join("")}</ol>`
+          : '<p class="muted small">None recorded</p>'}</div>
+        <div><h3>Favourite items</h3>${m.items.length
+          ? `<ol>${m.items.map(([i, k]) => `<li>${hov("items", i)} <span class="muted">(${k})</span></li>`).join("")}</ol>`
+          : '<p class="muted small">None recorded</p>'}</div>
+      </div>
+      <ul class="mate-facts">
+        <li><span>Best champion (${CHAMP_MIN}+ games)</span><span>${m.best ? champLine(m.best) : `No champion with ${CHAMP_MIN}+ games yet`}</span></li>
+        <li><span>Worst champion (${CHAMP_MIN}+ games)</span><span>${m.worst ? champLine(m.worst) : m.best ? `Only one champion with ${CHAMP_MIN}+ games` : "–"}</span></li>
+        <li><span>Best game</span><span>${gameLine(m.bestGame)}</span></li>
+        <li><span>Roughest game</span><span>${gameLine(m.worstGame)}</span></li>
+      </ul>
+    </div>`;
+  };
+  // The selected player's own numbers over the same games (filters applied), for comparison.
+  const myTot = mine.reduce((a, r) => ({ k: a.k + r.kills, d: a.d + r.deaths, a: a.a + r.assists, dmg: a.dmg + r.damage_to_champions }),
+    { k: 0, d: 0, a: 0, dmg: 0 });
+  const yours = you ? "your" : whose();
+  view.innerHTML = intro + `
+    <div class="tiles">
+      ${tile("Most games together", name(mates[0]),
+        `${mates[0].n} of ${yours} ${mine.length} games (${pct(mates[0].n / mine.length)})`)}
+      ${luckiest ? tile("Best win rate together", name(luckiest),
+        `${pct(luckiest.wr)} over ${luckiest.n} games, vs ${yours} ${pct(myWr)} overall`) : ""}
+      ${tile("Highest KDA", name(kdaKing), `${kdaKing.kda.toFixed(2)} together, vs ${yours} ${kda(myTot).toFixed(2)} overall`)}
+      ${tile("Most damage", name(hitter), `${fmt(hitter.dmg)} per game together, vs ${yours} ${fmt(myTot.dmg / mine.length)}`)}
+    </div>
+    <div class="mates">${mates.map(card).join("")}</div>`;
 }
 
 function result(r) {
@@ -513,6 +654,7 @@ function render() {
   const view = $("view");
   if (state.tab === "overview") overview(view);
   else if (state.tab === "games") gamesView(view);
+  else if (state.tab === "teammates") teammatesView(view);
   else statsTable(view, state.tab);
 }
 let resizeTimer;
@@ -521,7 +663,7 @@ window.addEventListener("resize", () => {
   resizeTimer = setTimeout(() => { if (state.tab === "overview") render(); }, 150);
 });
 const fromHash = location.hash.slice(1);
-if (["overview", "champions", "augments", "items", "games"].includes(fromHash)) state.tab = fromHash;
+if (["overview", "champions", "augments", "items", "games", "teammates"].includes(fromHash)) state.tab = fromHash;
 render();
 </script>
 </body>

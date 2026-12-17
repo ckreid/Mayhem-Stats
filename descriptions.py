@@ -256,6 +256,13 @@ def augment_texts(patch, wanted):
     return found
 
 
+def is_component(item):
+    """Builds into something else (Giant's Belt, basic Boots), so it isn't an end item.
+    Upgraded boots also list an upgrade, but they are end items: kept."""
+    upgraded_boots = "Boots" in (item.get("categories") or []) and item.get("from")
+    return bool(item.get("to")) and not upgraded_boots
+
+
 def patch_key(patch):
     return tuple(int(p) for p in patch.split(".") if p.isdigit())
 
@@ -274,8 +281,11 @@ def fetch(get):
     # Items and augment rarity: from the client, no internet needed.
     try:
         for x in get("/lol-game-data/assets/v1/items.json"):
+            entry = items.setdefault(str(x["id"]), {})
             if (x.get("description") or "").strip():
-                items[str(x["id"])] = {"text": to_html(x["description"])}
+                entry["text"] = to_html(x["description"])
+            entry["component"] = is_component(x)
+            entry["boots"] = "Boots" in (x.get("categories") or [])  # basic Boots and all built from them
         for a in get("/lol-game-data/assets/v1/cherry-augments.json"):
             if a.get("rarity") in RARITY:
                 augments.setdefault(str(a["id"]), {})["rarity"] = RARITY[a["rarity"]]
@@ -329,3 +339,9 @@ def for_dashboard():
         for aid in order:
             out[kind][labels.get(aid, aid)] = entries[aid]
     return out
+
+
+def component_names():
+    """Names of items that build into others, as mayhem.csv shows them. Empty until a run
+    with League open has saved the item data."""
+    return {name for name, e in for_dashboard()["items"].items() if e.get("component")}

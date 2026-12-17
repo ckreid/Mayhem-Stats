@@ -8,6 +8,8 @@ HERE = Path(__file__).resolve().parent
 
 
 def main():
+    # Player names can hold any character; Windows' default encoding for redirected output can't.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if len(sys.argv) < 2:
         sys.exit('Usage: py check.py "Augment Name"')
     wanted = " ".join(sys.argv[1:]).casefold()
@@ -28,7 +30,7 @@ def main():
     print(f"\n'{wanted}': {len(hits)} player-games, {mine} of them yours\n")
     for r in hits:
         result = "win " if r["win"] == "True" else "loss"
-        print(f"{r['date']}  {result}  {r['champion']:<14}{r['player']}")
+        print(f"{r['date']}  {result}  {r['champion']:<16}{r['player']}")
 
 
 if __name__ == "__main__":

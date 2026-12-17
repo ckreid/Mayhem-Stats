@@ -23,6 +23,25 @@ and compute champion / item / augment win rates. Python 3.8+, standard library o
 3. `py check.py "Augment Name"` — data sanity check: games missing players, augments per
    player, unnamed augment ids, and every row behind one augment's count.
 
+4. `py dashboard.py [--no-open]` — reads `mayhem_players.csv`, injects it as JSON into
+   `dashboard_template.html` (placeholder `/*DATA*/null`) and writes a self-contained
+   `dashboard.html` (generated; edit the template). Plain HTML/SVG/JS, no libraries.
+   Tabs: Overview (tiles, rolling 20-game win rate, win rate by patch), Champions /
+   Augments / Items (sortable; my games vs everyone in my games), Games (click for the
+   10-player scoreboard). Filters: patch, period, min games, search. `#tab` in the URL
+   opens a tab, so headless Edge can screenshot each one.
+
+## Known data quirks
+
+- The client's augment data gives some ids a blank name (3176 is `"   "`). `names()` now
+  skips blank names so they stay as ids, which `check.py` reports as unnamed.
+- 3176 is held by all 10 players in each game it appears in (8 games, Nov 6 – Dec 15):
+  given by the game, not picked. `analyze.py` and the dashboard leave any augment shared
+  by all 10 players of a full game out of augment stats (by that rule, not by id). The
+  CSVs and `check.py` still include it; the dashboard scoreboard lists it as game-wide.
+- `check.py` sets stdout to UTF-8: player names include characters Windows' default
+  encoding can't write when output is redirected.
+
 ## Conventions
 
 - Keep it dependency-free and simple; scripts are run by hand.

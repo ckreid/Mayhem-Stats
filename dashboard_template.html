@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARAM Mayhem stats</title>
+<!-- Template for dashboard.py. Edit this file, not dashboard.html (that one is rebuilt). -->
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --ink: #191919;
+  --ink-2: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11,11,11,0.10);
+  --series: #257de0;
+  --wash: rgba(37,125,224,0.10);
+  --good: #0aac23;
+  --bad: #dc3c3d;
+  --hover: rgba(11,11,11,0.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255,255,255,0.10);
+    --series: #338ced;
+    --wash: rgba(51,140,237,0.12);
+    --hover: rgba(255,255,255,0.05);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1200px; margin: 0 auto; padding: 24px 20px 60px; }
+h1 { font-size: 22px; margin: 0 0 2px; font-weight: 600; }
+h2 { font-size: 15px; margin: 0 0 2px; font-weight: 600; }
+.sub { color: var(--ink-2); margin: 0 0 12px; font-size: 13px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 16px 0; }
+.bar label { color: var(--ink-2); font-size: 13px; display: flex; gap: 6px; align-items: center; }
+select, input { font: inherit; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
+input[type=number] { width: 64px; }
+input[type=search] { width: 220px; }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--grid); margin-top: 8px; }
+.tabs button, .seg button { font: inherit; background: none; border: 0; color: var(--ink-2);
+  padding: 8px 14px; cursor: pointer; border-radius: 6px 6px 0 0; }
+.tabs button[aria-selected=true] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); font-weight: 600; }
+.tabs button:hover, .seg button:hover { background: var(--hover); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.seg button { border-radius: 0; padding: 5px 12px; }
+.seg button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-top: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.tile .label { color: var(--ink-2); font-size: 13px; }
+.tile .value { font-size: 26px; font-weight: 600; margin-top: 2px; }
+.tile .note { color: var(--ink-2); font-size: 12px; }
+.grid2 { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12); white-space: nowrap; display: none; z-index: 5; }
+.tip b { font-weight: 600; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { text-align: left; color: var(--ink-2); font-weight: 500; font-size: 12px; padding: 6px 8px;
+  border-bottom: 1px solid var(--axis); white-space: nowrap; user-select: none; }
+th.sortable { cursor: pointer; }
+th.sortable:hover { color: var(--ink); }
+td { padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+td.num, th.num { text-align: right; }
+tbody tr.click { cursor: pointer; }
+tbody tr.click:hover, tbody tr.open { background: var(--hover); }
+.wr { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.wr .n { min-width: 38px; text-align: right; }
+.track { position: relative; width: 90px; height: 8px; background: var(--grid); border-radius: 4px; }
+.track .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--series); border-radius: 0 4px 4px 0; }
+.track .mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--ink-2); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.win { background: var(--good); }
+.loss { background: var(--bad); }
+.muted { color: var(--ink-2); }
+.small { font-size: 12px; }
+.me td { font-weight: 600; }
+.detail td { background: var(--hover); padding: 12px 16px 16px; }
+.detail h3 { font-size: 13px; margin: 8px 0 4px; font-weight: 600; }
+.empty { color: var(--ink-2); padding: 24px 0; text-align: center; }
+.hint { color: var(--ink-2); font-size: 12px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ARAM Mayhem stats</h1>
+  <p class="sub" id="meta"></p>
+
+  <div class="bar">
+    <label>Patch <select id="patch"></select></label>
+    <label>Period
+      <select id="period">
+        <option value="all">All time</option>
+        <option value="7">Last 7 days</option>
+        <option value="30">Last 30 days</option>
+        <option value="90">Last 90 days</option>
+      </select>
+    </label>
+    <label>Min games <input id="min" type="number" min="1" value="3"></label>
+    <label>Search <input id="q" type="search" placeholder="Champion, augment, item, player"></label>
+  </div>
+
+  <div class="tabs" role="tablist" id="tabs">
+    <button data-tab="overview">Overview</button>
+    <button data-tab="champions">Champions</button>
+    <button data-tab="augments">Augments</button>
+    <button data-tab="items">Items</button>
+    <button data-tab="games">Games</button>
+  </div>
+
+  <div id="view"></div>
+</main>
+
+<script>
+const RAW = /*DATA*/null;
+const rows = RAW.rows.map(r => Object.fromEntries(RAW.columns.map((c, i) => [c, r[i]])));
+for (const r of rows) {
+  r.t = new Date(r.date.replace(" ", "T"));
+  r.augs = [1, 2, 3, 4, 5, 6].map(n => r["augment" + n]).filter(Boolean);
+  r.items = [1, 2, 3, 4, 5, 6].map(n => r["item" + n]).filter(Boolean); // item7 is the trinket slot
+}
+const byGame = new Map();
+for (const r of rows) {
+  if (!byGame.has(r.game_id)) byGame.set(r.game_id, []);
+  byGame.get(r.game_id).push(r);
+}
+// Augments every player in a full game had were given by the game, not picked:
+// keep them out of r.augs (and so out of the stats) and list them in r.gameWide.
+for (const r of rows) r.gameWide = [];
+for (const players of byGame.values()) {
+  if (players.length !== 10) continue;
+  const shared = players.map(p => new Set(p.augs)).reduce((a, b) => new Set([...a].filter(x => b.has(x))));
+  if (!shared.size) continue;
+  for (const p of players) { p.gameWide = [...shared]; p.augs = p.augs.filter(a => !shared.has(a)); }
+}
+const gameWideGames = [...byGame.values()].filter(ps => ps[0].gameWide.length).length;
+
+const state = { tab: "overview", who: "me", patch: "all", period: "all", min: 3, q: "",
+  sort: { key: "n", dir: -1 }, open: null };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pct = x => Math.round(x * 100) + "%";
+const fmt = x => Math.round(x).toLocaleString();
+const day = d => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const patchKey = p => p.split(".").map(n => n.padStart(3, "0")).join(".");
+
+// ---------- filters ----------
+const patches = [...new Set(rows.map(r => r.patch))].sort((a, b) => patchKey(b).localeCompare(patchKey(a)));
+$("patch").innerHTML = '<option value="all">All patches</option>' +
+  patches.map(p => `<option>${esc(p)}</option>`).join("");
+const games = new Set(rows.map(r => r.game_id)).size;
+$("meta").textContent = `${games} games, ${rows.length} player rows, ` +
+  `${day(rows.reduce((a, r) => r.t < a ? r.t : a, rows[0].t))} to ` +
+  `${day(rows.reduce((a, r) => r.t > a ? r.t : a, rows[0].t))}. Built ${RAW.built}.`;
+
+function inScope(r) {
+  if (state.patch !== "all" && r.patch !== state.patch) return false;
+  if (state.period !== "all" && r.t < Date.now() - (+state.period) * 864e5) return false;
+  return true;
+}
+const matches = (r, q) => !q || [r.champion, r.player, ...r.augs, ...r.gameWide, ...r.items].some(s => String(s).toLowerCase().includes(q));
+const myGames = () => rows.filter(r => r.is_me && inScope(r)).sort((a, b) => a.t - b.t);
+
+for (const [id, key, num] of [["patch", "patch"], ["period", "period"], ["min", "min", true], ["q", "q"]]) {
+  $(id).addEventListener("input", e => {
+    state[key] = num ? Math.max(1, +e.target.value || 1) : (key === "q" ? e.target.value.trim().toLowerCase() : e.target.value);
+    render();
+  });
+}
+$("tabs").addEventListener("click", e => {
+  const tab = e.target.dataset.tab;
+  if (!tab) return;
+  state.tab = tab;
+  state.sort = { key: tab === "games" ? "t" : "n", dir: -1 };
+  render();
+});
+
+// ---------- aggregation ----------
+const KEYS = { champions: r => [r.champion], augments: r => r.augs, items: r => r.items };
+function aggregate(list, keysOf) {
+  const m = new Map();
+  for (const r of list) {
+    for (const k of new Set(keysOf(r))) {
+      let a = m.get(k);
+      if (!a) m.set(k, a = { name: k, n: 0, w: 0, k: 0, d: 0, a: 0, dmg: 0 });
+      a.n++; a.w += r.win; a.k += r.kills; a.d += r.deaths; a.a += r.assists; a.dmg += r.damage_to_champions;
+    }
+  }
+  return m;
+}
+const kda = a => (a.k + a.a) / Math.max(a.d, 1);
+
+// ---------- charts ----------
+const NS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs, parent) {
+  const el = document.createElementNS(NS, tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(el);
+  return el;
+}
+function showTip(box, tip, html, x, y) {
+  tip.innerHTML = html;
+  tip.style.display = "block";
+  const w = tip.offsetWidth, bw = box.clientWidth;
+  tip.style.left = Math.min(Math.max(x - w / 2, 0), bw - w) + "px";
+  tip.style.top = (y - tip.offsetHeight - 12) + "px";
+}
+function yAxis(svg, m, W, y) {
+  for (const v of [0, 0.25, 0.5, 0.75, 1]) {
+    svgEl("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: v ? "var(--grid)" : "var(--axis)", "stroke-width": 1 }, svg);
+    svgEl("text", { x: m.l - 6, y: y(v) + 4, "text-anchor": "end" }, svg).textContent = pct(v);
+  }
+}
+function refLine(svg, m, W, y) {
+  svgEl("line", { x1: m.l, x2: W - m.r, y1: y(0.5), y2: y(0.5), stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-dasharray": "6 4" }, svg);
+}
+
+// Rolling win rate over your games, in order.
+function lineChart(box, pts) {
+  box.innerHTML = "";
+  const W = box.clientWidth || 700, H = 240, m = { l: 40, r: 48, t: 12, b: 26 };
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, height: H }, box);
+  const tip = document.createElement("div"); tip.className = "tip"; box.appendChild(tip);
+  const x = i => m.l + (pts.length < 2 ? 0 : i / (pts.length - 1)) * (W - m.l - m.r);
+  const y = v => m.t + (1 - v) * (H - m.t - m.b);
+  yAxis(svg, m, W, y);
+  refLine(svg, m, W, y);
+  svgEl("text", { x: W - m.r + 6, y: y(0.5) + 4 }, svg).textContent = "50%";
+  const ticks = Math.min(5, pts.length);
+  for (let j = 0; j < ticks; j++) {
+    const i = Math.round(j * (pts.length - 1) / Math.max(ticks - 1, 1));
+    svgEl("text", { x: x(i), y: H - 6, "text-anchor": j === 0 ? "start" : j === ticks - 1 ? "end" : "middle" }, svg).textContent = day(pts[i].t);
+  }
+  const d = pts.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.v)}`).join("");
+  svgEl("path", { d: d + `L${x(pts.length - 1)},${y(0)}L${x(0)},${y(0)}Z`, fill: "var(--wash)" }, svg);
+  svgEl("path", { d, fill: "none", stroke: "var(--series)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+  const last = pts[pts.length - 1];
+  svgEl("circle", { cx: x(pts.length - 1), cy: y(last.v), r: 4, fill: "var(--series)", stroke: "var(--surface)", "stroke-width": 2 }, svg);
+  svgEl("text", { x: W - m.r + 6, y: y(last.v) + (Math.abs(last.v - 0.5) < 0.06 ? (last.v > 0.5 ? -8 : 14) : 4), fill: "var(--ink)" }, svg).textContent = pct(last.v);
+  const cross = svgEl("line", { y1: m.t, y2: H - m.b, stroke: "var(--axis)", "stroke-width": 1, visibility: "hidden" }, svg);
+  const focus = svgEl("circle", { r: 5, fill: "var(--series)", stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" }, svg);
+  const hit = svgEl("rect", { x: m.l, y: 0, width: W - m.l - m.r, height: H, fill: "transparent" }, svg);
+  hit.addEventListener("mousemove", e => {
+    const r = svg.getBoundingClientRect();
+    const px = (e.clientX - r.left) * W / r.width;
+    const i = Math.max(0, Math.min(pts.length - 1, Math.round((px - m.l) / (W - m.l - m.r) * (pts.length - 1))));
+    const p = pts[i];
+    cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+    focus.setAttribute("cx", x(i)); focus.setAttribute("cy", y(p.v)); focus.setAttribute("visibility", "visible");
+    showTip(box, tip, p.tip, x(i) * r.width / W, y(p.v) * r.width / W);
+  });
+  hit.addEventListener("mouseleave", () => {
+    tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); focus.setAttribute("visibility", "hidden");
+  });
+}
+
+// Win rate per patch, one column each.
+function columnChart(box, bars) {
+  box.innerHTML = "";
+  const W = box.clientWidth || 420, H = 254, m = { l: 40, r: 30, t: 20, b: 40 };
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, height: H }, box);
+  const tip = document.createElement("div"); tip.className = "tip"; box.appendChild(tip);
+  const y = v => m.t + (1 - v) * (H - m.t - m.b);
+  yAxis(svg, m, W, y);
+  const band = (W - m.l - m.r) / bars.length, bw = Math.min(24, band * 0.6);
+  bars.forEach((b, i) => {
+    const cx = m.l + band * (i + 0.5), x0 = cx - bw / 2, x1 = cx + bw / 2, top = y(b.v), base = y(0);
+    const rr = Math.min(4, base - top);
+    if (base - top > 0) svgEl("path", { d: `M${x0},${base}V${top + rr}Q${x0},${top} ${x0 + rr},${top}H${x1 - rr}Q${x1},${top} ${x1},${top + rr}V${base}Z`, fill: "var(--series)" }, svg);
+    svgEl("text", { x: cx, y: top - 5, "text-anchor": "middle", fill: "var(--ink)" }, svg).textContent = pct(b.v);
+    svgEl("text", { x: cx, y: H - 20, "text-anchor": "middle" }, svg).textContent = b.label;
+    svgEl("text", { x: cx, y: H - 6, "text-anchor": "middle" }, svg).textContent = b.n + (bars.length > 6 ? "" : " games");
+    const hit = svgEl("rect", { x: cx - band / 2, y: m.t, width: band, height: H - m.t - m.b, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", () => {
+      const s = svg.getBoundingClientRect().width / W;
+      showTip(box, tip, b.tip, cx * s, top * s);
+    });
+    hit.addEventListener("mouseleave", () => tip.style.display = "none");
+  });
+  refLine(svg, m, W, y);
+  svgEl("text", { x: W - m.r + 4, y: y(0.5) + 4 }, svg).textContent = "50%";
+}
+
+// ---------- views ----------
+function tile(label, value, note) {
+  return `<div class="tile"><div class="label">${label}</div><div class="value">${value}</div>${note ? `<div class="note">${note}</div>` : ""}</div>`;
+}
+function wrCell(v) {
+  return `<div class="wr"><span class="n">${pct(v)}</span><span class="track"><span class="fill" style="width:${v * 100}%"></span><span class="mid"></span></span></div>`;
+}
+
+function overview(view) {
+  const mine = myGames();
+  if (!mine.length) { view.innerHTML = '<p class="empty">No games of yours match these filters.</p>'; return; }
+  const n = mine.length, w = mine.filter(r => r.win).length;
+  const tot = mine.reduce((a, r) => ({ k: a.k + r.kills, d: a.d + r.deaths, a: a.a + r.assists, dmg: a.dmg + r.damage_to_champions, min: a.min + r.minutes }), { k: 0, d: 0, a: 0, dmg: 0, min: 0 });
+  const win = Math.min(20, n);
+  view.innerHTML = `
+    <div class="tiles">
+      ${tile("Games", n)}
+      ${tile("Win rate", pct(w / n), `${w} won, ${n - w} lost`)}
+      ${tile("KDA", kda(tot).toFixed(2), `${(tot.k / n).toFixed(1)} / ${(tot.d / n).toFixed(1)} / ${(tot.a / n).toFixed(1)} per game`)}
+      ${tile("Damage to champions", fmt(tot.dmg / n), "per game")}
+      ${tile("Game length", (tot.min / n).toFixed(1) + " min", "average")}
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>Win rate over time</h2><p class="sub">Your last ${win} games at each point. Hover for the game.</p><div class="chart" id="c1"></div></div>
+      <div class="card"><h2>Win rate by patch</h2><p class="sub">Your games only; the number under each patch is games played.</p><div class="chart" id="c2"></div></div>
+    </div>`;
+  const pts = [];
+  for (let i = win - 1; i < n; i++) {
+    const slice = mine.slice(i - win + 1, i + 1), v = slice.filter(r => r.win).length / win, g = mine[i];
+    pts.push({ t: g.t, v, tip: `<b>${pct(v)}</b> over the last ${win} games<br>${esc(g.date)}: ${esc(g.champion)}, ${g.win ? "win" : "loss"}` });
+  }
+  if (pts.length > 1) lineChart($("c1"), pts); else $("c1").innerHTML = '<p class="empty">Needs more games.</p>';
+  const per = new Map();
+  for (const r of mine) { const p = per.get(r.patch) || { n: 0, w: 0 }; p.n++; p.w += r.win; per.set(r.patch, p); }
+  const bars = [...per].sort((a, b) => patchKey(a[0]).localeCompare(patchKey(b[0])))
+    .map(([p, s]) => ({ label: p, n: s.n, v: s.w / s.n, tip: `<b>Patch ${esc(p)}</b><br>${pct(s.w / s.n)}: ${s.w} won, ${s.n - s.w} lost` }));
+  columnChart($("c2"), bars);
+}
+
+function statsTable(view, cat) {
+  const scoped = rows.filter(inScope);
+  const base = state.who === "me" ? scoped.filter(r => r.is_me) : scoped;
+  const agg = aggregate(base, KEYS[cat]);
+  const everyone = state.who === "me" ? aggregate(scoped, KEYS[cat]) : null;
+  let list = [...agg.values()]
+    .filter(a => a.n >= state.min && (!state.q || String(a.name).toLowerCase().includes(state.q)))
+    .map(a => {
+      const e = everyone && everyone.get(a.name);
+      return { ...a, wr: a.w / a.n, pick: a.n / base.length, kda: kda(a), avg: a.dmg / a.n, ewr: e ? e.w / e.n : null, en: e ? e.n : 0 };
+    });
+  const { key, dir } = state.sort;
+  list.sort((a, b) => (typeof a[key] === "string" ? a[key].localeCompare(b[key]) : a[key] - b[key]) * dir || b.n - a.n);
+  const singular = { champions: "Champion", augments: "Augment", items: "Item" }[cat];
+  const cols = [
+    ["name", singular, false], ["n", "Games", true], ["wr", "Win rate", true],
+    ...(everyone ? [["ewr", "Everyone's win rate", true]] : []),
+    ["pick", "Pick rate", true], ["kda", "KDA", true], ["avg", "Damage / game", true],
+  ];
+  const arrow = k => k === key ? (dir < 0 ? " ↓" : " ↑") : "";
+  view.innerHTML = `
+    <div class="bar">
+      <div class="seg" id="who">
+        <button data-who="me" aria-pressed="${state.who === "me"}">My games</button>
+        <button data-who="all" aria-pressed="${state.who === "all"}">Everyone in my games</button>
+      </div>
+      <span class="muted small">${list.length} shown from ${base.length} player-games. Click a column to sort.</span>
+    </div>
+    <div class="card" style="margin-top:0">
+      ${list.length ? `<table><thead><tr>${cols.map(([k, l, num]) => `<th class="sortable${num ? " num" : ""}" data-key="${k}">${l}${arrow(k)}</th>`).join("")}</tr></thead>
+      <tbody>${list.map(a => `<tr>
+        <td>${esc(a.name)}</td><td class="num">${a.n}</td><td class="num">${wrCell(a.wr)}</td>
+        ${everyone ? `<td class="num">${a.ewr === null ? "" : `${pct(a.ewr)} <span class="muted small">(${a.en})</span>`}</td>` : ""}
+        <td class="num">${pct(a.pick)}</td><td class="num">${a.kda.toFixed(2)}</td><td class="num">${fmt(a.avg)}</td></tr>`).join("")}</tbody></table>`
+        : '<p class="empty">Nothing matches. Try a lower Min games or a wider period.</p>'}
+      <p class="hint">Win rates from a handful of games swing a lot. Raise Min games to see only steadier numbers.
+      ${cat === "augments" && gameWideGames ? ` Augments every player in a game had are left out (${gameWideGames} games): the game gave them, nobody picked them.` : ""}
+      ${cat === "items" ? " Items are the six slots at the end of the game; the trinket is left out." : ""}
+      ${everyone ? " Everyone's win rate counts all ten players in your games, with the number of player-games in brackets." : ""}</p>
+    </div>`;
+  $("who").addEventListener("click", e => { if (e.target.dataset.who) { state.who = e.target.dataset.who; render(); } });
+  view.querySelectorAll("th.sortable").forEach(th => th.addEventListener("click", () => {
+    const k = th.dataset.key;
+    state.sort = { key: k, dir: state.sort.key === k ? -state.sort.dir : (k === "name" ? 1 : -1) };
+    render();
+  }));
+}
+
+function result(r) {
+  return `<span class="dot ${r.win ? "win" : "loss"}"></span>${r.win ? "Win" : "Loss"}`;
+}
+function scoreboard(gameId) {
+  const players = byGame.get(gameId) || [];
+  const shared = players.length && players[0].gameWide.length
+    ? `<p class="muted small" style="margin:0 0 4px">Every player had: ${players[0].gameWide.map(esc).join(", ")} (given by the game, not picked)</p>` : "";
+  return shared + [100, 200].map(team => {
+    const side = players.filter(p => p.team === team).sort((a, b) => b.damage_to_champions - a.damage_to_champions);
+    if (!side.length) return "";
+    return `<h3>${team === 100 ? "Blue" : "Red"} side, ${side[0].win ? "won" : "lost"}</h3>
+      <table><thead><tr><th>Player</th><th>Champion</th><th class="num">K / D / A</th><th class="num">Damage</th>
+      <th class="num">Taken</th><th class="num">Healing</th><th>Augments</th><th>Items</th></tr></thead><tbody>
+      ${side.map(p => `<tr class="${p.is_me ? "me" : ""}"><td>${esc(p.player)}</td><td>${esc(p.champion)}</td>
+        <td class="num">${p.kills} / ${p.deaths} / ${p.assists}</td><td class="num">${fmt(p.damage_to_champions)}</td>
+        <td class="num">${fmt(p.damage_taken)}</td><td class="num">${fmt(p.healing)}</td>
+        <td class="small">${p.augs.map(esc).join("<br>")}</td><td class="small">${p.items.map(esc).join(", ")}</td></tr>`).join("")}
+      </tbody></table>`;
+  }).join("");
+}
+
+function gamesView(view) {
+  const list = myGames().reverse()
+    .filter(g => !state.q || (byGame.get(g.game_id) || [g]).some(r => matches(r, state.q)));
+  view.innerHTML = `
+    <p class="sub" style="margin-top:16px">${list.length} of your games, newest first. Click a game for the full scoreboard. Search also finds games by any player, champion, augment or item in them.</p>
+    <div class="card" style="margin-top:0">
+      ${list.length ? `<table><thead><tr><th>Date</th><th>Champion</th><th>Result</th><th class="num">K / D / A</th>
+        <th class="num">Damage</th><th class="num">Minutes</th><th>Augments</th></tr></thead><tbody>
+        ${list.map(g => `<tr class="click${state.open === g.game_id ? " open" : ""}" data-game="${g.game_id}">
+          <td>${esc(g.date)}</td><td>${esc(g.champion)}</td><td>${result(g)}</td>
+          <td class="num">${g.kills} / ${g.deaths} / ${g.assists}</td><td class="num">${fmt(g.damage_to_champions)}</td>
+          <td class="num">${g.minutes}</td><td class="small">${g.augs.map(esc).join(", ")}</td></tr>
+          ${state.open === g.game_id ? `<tr class="detail"><td colspan="7">${scoreboard(g.game_id)}</td></tr>` : ""}`).join("")}
+        </tbody></table>` : '<p class="empty">No games match.</p>'}
+    </div>`;
+  view.querySelectorAll("tr.click").forEach(tr => tr.addEventListener("click", () => {
+    const id = tr.dataset.game;
+    state.open = state.open === id ? null : id; // game ids are strings throughout
+    render();
+  }));
+}
+
+function render() {
+  history.replaceState(null, "", "#" + state.tab);
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === state.tab));
+  const view = $("view");
+  if (state.tab === "overview") overview(view);
+  else if (state.tab === "games") gamesView(view);
+  else statsTable(view, state.tab);
+}
+let resizeTimer;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (state.tab === "overview") render(); }, 150);
+});
+const fromHash = location.hash.slice(1);
+if (["overview", "champions", "augments", "items", "games"].includes(fromHash)) state.tab = fromHash;
+render();
+</script>
+</body>
+</html>

@@ -99,7 +99,9 @@ def save_json(path, data):
 def names(get, asset, key="name"):
     """id -> display name, from the client's own game data."""
     try:
-        return {x["id"]: x[key] for x in get(f"/lol-game-data/assets/v1/{asset}.json")}
+        # Some entries have a blank name (augment 3176 is "   "); leave those as ids.
+        return {x["id"]: x[key] for x in get(f"/lol-game-data/assets/v1/{asset}.json")
+                if str(x.get(key) or "").strip()}
     except (OSError, ValueError, KeyError) as e:
         log.warning("No names for %s, using ids instead (%r)", asset, e)
         return {}

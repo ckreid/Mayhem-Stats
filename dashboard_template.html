@@ -50,13 +50,10 @@ select, input { font: inherit; color: var(--ink); background: var(--surface);
 input[type=number] { width: 64px; }
 input[type=search] { width: 220px; }
 .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--grid); margin-top: 8px; }
-.tabs button, .seg button { font: inherit; background: none; border: 0; color: var(--ink-2);
+.tabs button { font: inherit; background: none; border: 0; color: var(--ink-2);
   padding: 8px 14px; cursor: pointer; border-radius: 6px 6px 0 0; }
 .tabs button[aria-selected=true] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); font-weight: 600; }
-.tabs button:hover, .seg button:hover { background: var(--hover); }
-.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
-.seg button { border-radius: 0; padding: 5px 12px; }
-.seg button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
+.tabs button:hover { background: var(--hover); }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-top: 16px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
 .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
@@ -79,6 +76,8 @@ th.sortable { cursor: pointer; }
 th.sortable:hover { color: var(--ink); }
 td { padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
 td.num, th.num { text-align: right; }
+tr.group th { text-align: center; color: var(--ink); font-weight: 600; border-bottom: 1px solid var(--grid); padding-bottom: 4px; }
+.split { border-left: 1px solid var(--axis); }
 tbody tr.click { cursor: pointer; }
 tbody tr.click:hover, tbody tr.open { background: var(--hover); }
 .wr { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
@@ -114,7 +113,7 @@ tbody tr.click:hover, tbody tr.open { background: var(--hover); }
         <option value="90">Last 90 days</option>
       </select>
     </label>
-    <label>Min games <input id="min" type="number" min="1" value="3"></label>
+    <label>Min games <input id="min" type="number" min="0" value="0"></label>
     <label>Search <input id="q" type="search" placeholder="Champion, augment, item, player"></label>
   </div>
 
@@ -154,7 +153,7 @@ for (const players of byGame.values()) {
 }
 const gameWideGames = [...byGame.values()].filter(ps => ps[0].gameWide.length).length;
 
-const state = { tab: "overview", who: "me", patch: "all", period: "all", min: 3, q: "",
+const state = { tab: "overview", patch: "all", period: "all", min: 0, q: "",
   sort: { key: "n", dir: -1 }, open: null };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -200,7 +199,7 @@ const myGames = () => rows.filter(r => isSel(r) && inScope(r)).sort((a, b) => a.
 
 for (const [id, key, num] of [["patch", "patch"], ["period", "period"], ["min", "min", true], ["q", "q"]]) {
   $(id).addEventListener("input", e => {
-    state[key] = num ? Math.max(1, +e.target.value || 1) : (key === "q" ? e.target.value.trim().toLowerCase() : e.target.value);
+    state[key] = num ? Math.max(0, +e.target.value || 0) : (key === "q" ? e.target.value.trim().toLowerCase() : e.target.value);
     render();
   });
 }
@@ -219,7 +218,8 @@ function aggregate(list, keysOf) {
   for (const r of list) {
     for (const k of new Set(keysOf(r))) {
       let a = m.get(k);
-      if (!a) m.set(k, a = { name: k, n: 0, w: 0, k: 0, d: 0, a: 0, dmg: 0 });
+      if (!a) m.set(k, a = { name: k, n: 0, w: 0, k: 0, d: 0, a: 0, dmg: 0, games: new Set() });
+      a.games.add(r.game_id);  // games it was in at all, however many players had it
       a.n++; a.w += r.win; a.k += r.kills; a.d += r.deaths; a.a += r.assists; a.dmg += r.damage_to_champions;
     }
   }
@@ -357,48 +357,77 @@ function overview(view) {
   columnChart($("c2"), bars);
 }
 
+// Says what each number counts: rows are champions/augments/items, not games.
+function countNote(cat, shown, total, hidden, sideAll) {
+  const noun = n => n === 1 ? cat.slice(0, -1) : cat;
+  if (!hidden) return `All ${total} ${noun(total)} in the data.`;
+  const what = sideAll ? "picks in all games" : "games for this player";
+  return `${shown} of ${total} ${noun(total)} shown. ${hidden} with fewer than ${state.min} ${what} ` +
+    `${hidden === 1 ? "is" : "are"} hidden: lower Min games to see them.`;
+}
+// Cells for a value the selected player may not have (never played it): a dash.
+const dash = '<span class="muted">–</span>';
+const orDash = (v, f) => v === null ? dash : f(v);
+
 function statsTable(view, cat) {
-  const theirGames = new Set(rows.filter(isSel).map(r => r.game_id));
-  const scoped = rows.filter(r => inScope(r) && theirGames.has(r.game_id));
-  const base = state.who === "me" ? scoped.filter(isSel) : scoped;
+  // Left: the selected player's games. Right: every player in every game in the data,
+  // whoever's games they are, so merged data from friends counts there too.
+  const scoped = rows.filter(inScope);
+  const base = scoped.filter(isSel);
   const agg = aggregate(base, KEYS[cat]);
-  const everyone = state.who === "me" ? aggregate(scoped, KEYS[cat]) : null;
-  let list = [...agg.values()]
-    .filter(a => a.n >= state.min && (!state.q || String(a.name).toLowerCase().includes(state.q)))
-    .map(a => {
-      const e = everyone && everyone.get(a.name);
-      return { ...a, wr: a.w / a.n, pick: a.n / base.length, kda: kda(a), avg: a.dmg / a.n, ewr: e ? e.w / e.n : null, en: e ? e.n : 0 };
+  const all = aggregate(scoped, KEYS[cat]);
+  const allGames = new Set(scoped.map(r => r.game_id)).size;
+  // Every name in the data, not only ones the player had: player cells are null (shown
+  // as a dash) for the rest, so All games stats are never hidden by the player's record.
+  const entries = [...all.values()]
+    .filter(e => !state.q || String(e.name).toLowerCase().includes(state.q))
+    .map(e => {
+      const a = agg.get(e.name);
+      return { name: e.name,
+        n: a ? a.n : null, wr: a ? a.w / a.n : null, pick: a ? a.n / base.length : null,
+        kda: a ? kda(a) : null, avg: a ? a.dmg / a.n : null,
+        an: e.n, awr: e.w / e.n, apick: e.games.size / allGames };
     });
+  // Min games applies to the side being sorted: the player's games, or picks in all games.
   const { key, dir } = state.sort;
-  list.sort((a, b) => (typeof a[key] === "string" ? a[key].localeCompare(b[key]) : a[key] - b[key]) * dir || b.n - a.n);
+  const sideAll = ["name", "an", "awr", "apick"].includes(key);
+  const count = r => sideAll ? r.an : (r.n || 0);
+  const list = entries.filter(r => count(r) >= state.min);
+  const hidden = entries.length - list.length;
+  list.sort((a, b) => {
+    const x = a[key], y = b[key];
+    if (typeof x === "string") return x.localeCompare(y) * dir;
+    if (x === null || y === null) return (x === null) - (y === null) || b.an - a.an;  // dashes last
+    return (x - y) * dir || (b.n || 0) - (a.n || 0) || b.an - a.an;
+  });
   const singular = { champions: "Champion", augments: "Augment", items: "Item" }[cat];
-  const cols = [
-    ["name", singular, false], ["n", "Games", true], ["wr", "Win rate", true],
-    ...(everyone ? [["ewr", "Everyone's win rate", true]] : []),
-    ["pick", "Pick rate", true], ["kda", "KDA", true], ["avg", "Damage / game", true],
-  ];
+  const mineCols = [["n", "Games"], ["wr", "Win rate"], ["pick", "Pick rate"], ["kda", "KDA"], ["avg", "Damage / game"]];
+  const allCols = [["an", "Picks"], ["awr", "Win rate"], ["apick", "Pick rate"]];
   const arrow = k => k === key ? (dir < 0 ? " ↓" : " ↑") : "";
+  const th = ([k, l], cls = "num") => `<th class="sortable ${cls}" data-key="${k}">${l}${arrow(k)}</th>`;
   view.innerHTML = `
-    <div class="bar">
-      <div class="seg" id="who">
-        <button data-who="me" aria-pressed="${state.who === "me"}">${whose() === "my" ? "My" : whose()} games</button>
-        <button data-who="all" aria-pressed="${state.who === "all"}">Everyone in ${whose()} games</button>
-      </div>
-      <span class="muted small">${list.length} shown from ${base.length} player-games. Click a column to sort.</span>
-    </div>
+    <p class="muted small" style="margin:16px 0 8px">${countNote(cat, list.length, entries.length, hidden, sideAll)} Click a column to sort.</p>
     <div class="card" style="margin-top:0">
-      ${list.length ? `<table><thead><tr>${cols.map(([k, l, num]) => `<th class="sortable${num ? " num" : ""}" data-key="${k}">${l}${arrow(k)}</th>`).join("")}</tr></thead>
-      <tbody>${list.map(a => `<tr>
-        <td>${esc(a.name)}</td><td class="num">${a.n}</td><td class="num">${wrCell(a.wr)}</td>
-        ${everyone ? `<td class="num">${a.ewr === null ? "" : `${pct(a.ewr)} <span class="muted small">(${a.en})</span>`}</td>` : ""}
-        <td class="num">${pct(a.pick)}</td><td class="num">${a.kda.toFixed(2)}</td><td class="num">${fmt(a.avg)}</td></tr>`).join("")}</tbody></table>`
+      ${list.length ? `<table>
+        <thead>
+          <tr class="group"><th></th><th colspan="${mineCols.length}">${whose() === "my" ? "My" : whose()} games</th>
+            <th class="split" colspan="${allCols.length}">All games</th></tr>
+          <tr>${th(["name", singular], "")}${mineCols.map(c => th(c)).join("")}${allCols.map((c, i) => th(c, i ? "num" : "num split")).join("")}</tr>
+        </thead>
+        <tbody>${list.map(a => `<tr>
+          <td>${esc(a.name)}</td><td class="num">${orDash(a.n, String)}</td><td class="num">${orDash(a.wr, wrCell)}</td>
+          <td class="num">${orDash(a.pick, pct)}</td><td class="num">${orDash(a.kda, v => v.toFixed(2))}</td><td class="num">${orDash(a.avg, fmt)}</td>
+          <td class="num split">${a.an}</td><td class="num">${wrCell(a.awr)}</td><td class="num">${pct(a.apick)}</td></tr>`).join("")}
+        </tbody></table>`
         : '<p class="empty">Nothing matches. Try a lower Min games or a wider period.</p>'}
-      <p class="hint">Win rates from a handful of games swing a lot. Raise Min games to see only steadier numbers.
+      <p class="hint">Win rates from a handful of games swing a lot. Raise Min games to see only steadier numbers:
+      it counts the side you sort by (the player's games, or picks in all games; sorting by name uses picks).
+      A dash means the player never had it.
+      All games covers every game in the data: Picks counts every player who had it, Win rate is theirs,
+      and Pick rate is the share of all ${allGames} games where at least one player had it.
       ${cat === "augments" && gameWideGames ? ` Augments every player in a game had are left out (${gameWideGames} games): the game gave them, nobody picked them.` : ""}
-      ${cat === "items" ? " Items are the six slots at the end of the game; the trinket is left out." : ""}
-      ${everyone ? " Everyone's win rate counts all ten players in these games, with the number of player-games in brackets." : ""}</p>
+      ${cat === "items" ? " Items are the six slots at the end of the game; the trinket is left out." : ""}</p>
     </div>`;
-  $("who").addEventListener("click", e => { if (e.target.dataset.who) { state.who = e.target.dataset.who; render(); } });
   view.querySelectorAll("th.sortable").forEach(th => th.addEventListener("click", () => {
     const k = th.dataset.key;
     state.sort = { key: k, dir: state.sort.key === k ? -state.sort.dir : (k === "name" ? 1 : -1) };

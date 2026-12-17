@@ -29,6 +29,14 @@ and compute champion / item / augment win rates. Python 3.8+, standard library o
    `dashboard.html` (generated; edit the template). Plain HTML/SVG/JS, no libraries.
    Player picker (defaults to config; else whoever is in the most games), tabs Overview /
    Champions / Augments / Items / Games, filters for patch, period, min games, search.
+   Stat tables are one view: the selected player's games / win rate / pick rate / KDA /
+   damage, then an "All games" group over every row in the data: Picks (player-picks),
+   Win rate (of those picks), Pick rate (share of games where at least one player had
+   it, not per player, which would cap at 10%). All games covers every row in the
+   data, not only games the selected player was in, so it grows with merged data.
+   Rows are every name in the data (player cells show a dash if the player never had it).
+   Min games (default 0) filters on the side being sorted: the player's games for their
+   columns, All games picks for All games columns and for sorting by name.
    `#tab` in the URL opens a tab, so headless Edge can screenshot each one.
 
 Entry point: `py run.py` (or double-click `Mayhem Stats.bat`) runs fetch, build, analyze,

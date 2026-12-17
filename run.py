@@ -35,10 +35,10 @@ def main():
     mayhem.setup_logging()
 
     if "--offline" not in flags:
-        if not step("Saving new games from the League client", lambda: mayhem.main(lockfile)):
-            if not mayhem.ALL_PLAYERS.exists():
-                sys.exit("\nNo saved games yet. Open League, log in, and run this again.")
+        if not step("Saving new games from the League client", lambda: mayhem.fetch(lockfile)):
             print("Carrying on with the games already saved.")
+    if not step("Building mayhem.csv", mayhem.build):
+        sys.exit(1)
     if not step("Updating stats", analyze.main):
         sys.exit(1)
     if not step("Building the dashboard", dashboard.main):

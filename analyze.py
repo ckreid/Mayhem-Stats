@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Count and win rate for champions, items and augments. Run after mayhem.py:  py analyze.py"""
+"""Count and win rate for champions, items and augments. Run after mayhem.py:  py analyze.py
+
+Writes stats/all_*.csv for every player in your games, and stats/me_*.csv for the
+player named in config.ini.
+"""
 import csv, sys
 from collections import defaultdict
 from pathlib import Path
 
+import mayhem
+
 HERE = Path(__file__).resolve().parent
-SOURCES = {"me": "mayhem.csv", "all": "mayhem_players.csv"}
 AUGMENTS = [f"augment{n}" for n in range(1, 7)]
 CATEGORIES = {
     "champions": ["champion"],
@@ -14,12 +19,14 @@ CATEGORIES = {
 }
 
 
-def read(filename):
-    source = HERE / filename
-    if not source.exists():
-        sys.exit(f"{filename} not found. Run mayhem.py first.")
-    with source.open(newline="", encoding="utf-8-sig") as f:
-        return list(csv.DictReader(f))
+def read(path):
+    if not path.exists():
+        sys.exit(f"{path.name} not found. Run mayhem.py first.")
+    with path.open(newline="", encoding="utf-8-sig") as f:
+        rows = list(csv.DictReader(f))
+    if rows and "tag" not in rows[0]:
+        sys.exit(f"{path.name} is from an older version. Run: py mayhem.py --offline")
+    return rows
 
 
 def game_wide_augments(players):
@@ -49,8 +56,13 @@ def summarise(rows, columns, skip=lambda row: ()):
 def main():
     out_dir = HERE / "stats"
     out_dir.mkdir(exist_ok=True)
-    data = {who: read(filename) for who, filename in SOURCES.items()}
-    game_wide = game_wide_augments(data["all"])
+    everyone = read(mayhem.OUTPUT)
+    me = mayhem.my_names()
+    data = {"all": everyone, "me": [r for r in everyone if mayhem.is_me(r, me)]}
+    if not data["me"]:
+        print(f"No games under the name in {mayhem.CONFIG.name}, so no me_ stats. Check the name there.")
+        del data["me"]
+    game_wide = game_wide_augments(everyone)
     shared = sorted({a for augs in game_wide.values() for a in augs})
     if shared:
         games = sum(bool(augs) for augs in game_wide.values())
@@ -60,7 +72,6 @@ def main():
             skip = (lambda row: game_wide.get(row["game_id"], ())) if category == "augments" else (lambda row: ())
             results = summarise(rows, columns, skip)
             if not results:
-                print(f"No {category} data in {SOURCES[who]}")
                 continue
             target = out_dir / f"{who}_{category}.csv"
             try:

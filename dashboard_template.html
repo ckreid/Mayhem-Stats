@@ -104,6 +104,7 @@ tbody tr.click:hover, tbody tr.open { background: var(--hover); }
   <p class="sub" id="meta"></p>
 
   <div class="bar">
+    <label>Player <select id="player"></select></label>
     <label>Patch <select id="patch"></select></label>
     <label>Period
       <select id="period">
@@ -133,6 +134,7 @@ const RAW = /*DATA*/null;
 const rows = RAW.rows.map(r => Object.fromEntries(RAW.columns.map((c, i) => [c, r[i]])));
 for (const r of rows) {
   r.t = new Date(r.date.replace(" ", "T"));
+  r.key = (r.player + "#" + r.tag).toLowerCase();
   r.augs = [1, 2, 3, 4, 5, 6].map(n => r["augment" + n]).filter(Boolean);
   r.items = [1, 2, 3, 4, 5, 6].map(n => r["item" + n]).filter(Boolean); // item7 is the trinket slot
 }
@@ -176,7 +178,25 @@ function inScope(r) {
   return true;
 }
 const matches = (r, q) => !q || [r.champion, r.player, ...r.augs, ...r.gameWide, ...r.items].some(s => String(s).toLowerCase().includes(q));
-const myGames = () => rows.filter(r => r.is_me && inScope(r)).sort((a, b) => a.t - b.t);
+// ---------- whose stats ----------
+// The data has no "me": config.ini names you (RAW.me), and the picker can choose anyone.
+const gamesOf = new Map(), labelOf = new Map();
+for (const r of rows) {
+  gamesOf.set(r.key, (gamesOf.get(r.key) || 0) + 1);
+  labelOf.set(r.key, r.tag ? `${r.player}#${r.tag}` : r.player);
+}
+const meKeys = new Set([...gamesOf.keys()].filter(k =>
+  RAW.me.some(m => m.includes("#") ? m === k : m === k.split("#")[0])));
+const byCount = [...gamesOf].sort((a, b) => b[1] - a[1]);
+state.player = meKeys.size ? "me" : byCount[0][0];  // no config: whoever is in the most games
+$("player").innerHTML =
+  (meKeys.size ? `<option value="me">Me (${esc([...meKeys].map(k => labelOf.get(k)).join(", "))})</option>` : "") +
+  byCount.filter(([k, n]) => n >= 3 && !meKeys.has(k))
+    .map(([k, n]) => `<option value="${esc(k)}">${esc(labelOf.get(k))} (${n} games)</option>`).join("");
+$("player").addEventListener("input", e => { state.player = e.target.value; state.open = null; render(); });
+const isSel = r => state.player === "me" ? meKeys.has(r.key) : r.key === state.player;
+const whose = () => state.player === "me" ? "my" : esc(labelOf.get(state.player).split("#")[0]) + "'s";
+const myGames = () => rows.filter(r => isSel(r) && inScope(r)).sort((a, b) => a.t - b.t);
 
 for (const [id, key, num] of [["patch", "patch"], ["period", "period"], ["min", "min", true], ["q", "q"]]) {
   $(id).addEventListener("input", e => {
@@ -232,7 +252,7 @@ function refLine(svg, m, W, y) {
   svgEl("line", { x1: m.l, x2: W - m.r, y1: y(0.5), y2: y(0.5), stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-dasharray": "6 4" }, svg);
 }
 
-// Rolling win rate over your games, in order.
+// Rolling win rate over the selected player's games, in order.
 function lineChart(box, pts) {
   box.innerHTML = "";
   const W = box.clientWidth || 700, H = 240, m = { l: 40, r: 48, t: 12, b: 26 };
@@ -308,7 +328,7 @@ function wrCell(v) {
 
 function overview(view) {
   const mine = myGames();
-  if (!mine.length) { view.innerHTML = '<p class="empty">No games of yours match these filters.</p>'; return; }
+  if (!mine.length) { view.innerHTML = '<p class="empty">No games for this player match these filters.</p>'; return; }
   const n = mine.length, w = mine.filter(r => r.win).length;
   const tot = mine.reduce((a, r) => ({ k: a.k + r.kills, d: a.d + r.deaths, a: a.a + r.assists, dmg: a.dmg + r.damage_to_champions, min: a.min + r.minutes }), { k: 0, d: 0, a: 0, dmg: 0, min: 0 });
   const win = Math.min(20, n);
@@ -321,8 +341,8 @@ function overview(view) {
       ${tile("Game length", (tot.min / n).toFixed(1) + " min", "average")}
     </div>
     <div class="grid2">
-      <div class="card"><h2>Win rate over time</h2><p class="sub">Your last ${win} games at each point. Hover for the game.</p><div class="chart" id="c1"></div></div>
-      <div class="card"><h2>Win rate by patch</h2><p class="sub">Your games only; the number under each patch is games played.</p><div class="chart" id="c2"></div></div>
+      <div class="card"><h2>Win rate over time</h2><p class="sub">Last ${win} games at each point. Hover for the game.</p><div class="chart" id="c1"></div></div>
+      <div class="card"><h2>Win rate by patch</h2><p class="sub">This player's games; the number under each patch is games played.</p><div class="chart" id="c2"></div></div>
     </div>`;
   const pts = [];
   for (let i = win - 1; i < n; i++) {
@@ -338,8 +358,9 @@ function overview(view) {
 }
 
 function statsTable(view, cat) {
-  const scoped = rows.filter(inScope);
-  const base = state.who === "me" ? scoped.filter(r => r.is_me) : scoped;
+  const theirGames = new Set(rows.filter(isSel).map(r => r.game_id));
+  const scoped = rows.filter(r => inScope(r) && theirGames.has(r.game_id));
+  const base = state.who === "me" ? scoped.filter(isSel) : scoped;
   const agg = aggregate(base, KEYS[cat]);
   const everyone = state.who === "me" ? aggregate(scoped, KEYS[cat]) : null;
   let list = [...agg.values()]
@@ -360,8 +381,8 @@ function statsTable(view, cat) {
   view.innerHTML = `
     <div class="bar">
       <div class="seg" id="who">
-        <button data-who="me" aria-pressed="${state.who === "me"}">My games</button>
-        <button data-who="all" aria-pressed="${state.who === "all"}">Everyone in my games</button>
+        <button data-who="me" aria-pressed="${state.who === "me"}">${whose() === "my" ? "My" : whose()} games</button>
+        <button data-who="all" aria-pressed="${state.who === "all"}">Everyone in ${whose()} games</button>
       </div>
       <span class="muted small">${list.length} shown from ${base.length} player-games. Click a column to sort.</span>
     </div>
@@ -375,7 +396,7 @@ function statsTable(view, cat) {
       <p class="hint">Win rates from a handful of games swing a lot. Raise Min games to see only steadier numbers.
       ${cat === "augments" && gameWideGames ? ` Augments every player in a game had are left out (${gameWideGames} games): the game gave them, nobody picked them.` : ""}
       ${cat === "items" ? " Items are the six slots at the end of the game; the trinket is left out." : ""}
-      ${everyone ? " Everyone's win rate counts all ten players in your games, with the number of player-games in brackets." : ""}</p>
+      ${everyone ? " Everyone's win rate counts all ten players in these games, with the number of player-games in brackets." : ""}</p>
     </div>`;
   $("who").addEventListener("click", e => { if (e.target.dataset.who) { state.who = e.target.dataset.who; render(); } });
   view.querySelectorAll("th.sortable").forEach(th => th.addEventListener("click", () => {
@@ -398,7 +419,7 @@ function scoreboard(gameId) {
     return `<h3>${team === 100 ? "Blue" : "Red"} side, ${side[0].win ? "won" : "lost"}</h3>
       <table><thead><tr><th>Player</th><th>Champion</th><th class="num">K / D / A</th><th class="num">Damage</th>
       <th class="num">Taken</th><th class="num">Healing</th><th>Augments</th><th>Items</th></tr></thead><tbody>
-      ${side.map(p => `<tr class="${p.is_me ? "me" : ""}"><td>${esc(p.player)}</td><td>${esc(p.champion)}</td>
+      ${side.map(p => `<tr class="${isSel(p) ? "me" : ""}"><td>${esc(p.player)}</td><td>${esc(p.champion)}</td>
         <td class="num">${p.kills} / ${p.deaths} / ${p.assists}</td><td class="num">${fmt(p.damage_to_champions)}</td>
         <td class="num">${fmt(p.damage_taken)}</td><td class="num">${fmt(p.healing)}</td>
         <td class="small">${p.augs.map(esc).join("<br>")}</td><td class="small">${p.items.map(esc).join(", ")}</td></tr>`).join("")}
@@ -410,7 +431,7 @@ function gamesView(view) {
   const list = myGames().reverse()
     .filter(g => !state.q || (byGame.get(g.game_id) || [g]).some(r => matches(r, state.q)));
   view.innerHTML = `
-    <p class="sub" style="margin-top:16px">${list.length} of your games, newest first. Click a game for the full scoreboard. Search also finds games by any player, champion, augment or item in them.</p>
+    <p class="sub" style="margin-top:16px">${list.length} games, newest first. Click a game for the full scoreboard. Search also finds games by any player, champion, augment or item in them.</p>
     <div class="card" style="margin-top:0">
       ${list.length ? `<table><thead><tr><th>Date</th><th>Champion</th><th>Result</th><th class="num">K / D / A</th>
         <th class="num">Damage</th><th class="num">Minutes</th><th>Augments</th></tr></thead><tbody>

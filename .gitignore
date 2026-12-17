@@ -7,3 +7,5 @@ mayhem.log
 stats/
 __pycache__/
 dashboard.html
+config.ini
+names.json

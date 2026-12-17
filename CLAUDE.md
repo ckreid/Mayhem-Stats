@@ -6,39 +6,52 @@ and compute champion / item / augment win rates. Python 3.8+, standard library o
 
 ## Pipeline
 
-1. `py mayhem.py [lockfile]` — needs the League client logged in. Reads the client's
-   lockfile, calls the local LCU API (`https://127.0.0.1:<port>`, self-signed cert).
-   - Pulls match history (pages of 200, falls back to smaller ranges if the client refuses).
-   - Merges into `games.json` (every game ever seen, raw). The client only keeps recent
-     games, so this file is the long-term archive — never delete it.
-   - Filters to `MAYHEM_QUEUES` (2400 = Mayhem; others are variants).
-   - Fetches each Mayhem game's full 10-player scoreboard once, cached in `details.json`.
-   - Maps ids to names via client game data (`champion-summary`, `cherry-augments`
-     `nameTRA`, `items`, `summoner-spells`).
-   - Writes `mayhem.csv` (one row per game, the user only) and `mayhem_players.csv`
-     (one row per player per game). Logs to `mayhem.log`.
-2. `py analyze.py` — reads both CSVs, writes `stats/{me,all}_{champions,items,augments}.csv`
-   (times, wins, losses, win rate, pick rate). Duplicate item/augment for one player in one
-   game counts once.
+1. `py mayhem.py [lockfile] [--offline]` — two steps:
+   - `fetch()` needs the League client logged in. Reads the client's lockfile, calls the
+     local LCU API (`https://127.0.0.1:<port>`, self-signed cert). Pulls match history
+     (pages of 200, falls back to smaller ranges) and merges it into `games.json` (every
+     game ever seen, from the user's point of view). The client only keeps ~200 recent
+     games, so this is the long-term archive — never delete it. Fetches each Mayhem
+     game's 10-player scoreboard once into `details.json`. Merges client names
+     (`champion-summary`, `cherry-augments` `nameTRA`, `items`, `summoner-spells`) into
+     `names.json`, keeping old ids. On first run writes `config.ini` from
+     `/lol-summoner/v1/current-summoner`.
+   - `build()` works offline: Mayhem games (`MAYHEM_QUEUES`, 2400 = Mayhem) from
+     `details.json`, falling back to the `games.json` summary, plus `names.json`, into
+     `mayhem.csv`: one row per player per game. Logs to `mayhem.log`.
+2. `py analyze.py` — reads `mayhem.csv`, writes `stats/all_*` (every player) and
+   `stats/me_*` (rows matching `config.ini`) for champions, items, augments (times, wins,
+   losses, win rate, pick rate). Duplicate item/augment for one player in one game counts once.
 3. `py check.py "Augment Name"` — data sanity check: games missing players, augments per
    player, unnamed augment ids, and every row behind one augment's count.
-
-4. `py dashboard.py [--no-open]` — reads `mayhem_players.csv`, injects it as JSON into
-   `dashboard_template.html` (placeholder `/*DATA*/null`) and writes a self-contained
+4. `py dashboard.py [--no-open]` — reads `mayhem.csv` and `config.ini`, injects them as JSON
+   into `dashboard_template.html` (placeholder `/*DATA*/null`) and writes a self-contained
    `dashboard.html` (generated; edit the template). Plain HTML/SVG/JS, no libraries.
-   Tabs: Overview (tiles, rolling 20-game win rate, win rate by patch), Champions /
-   Augments / Items (sortable; my games vs everyone in my games), Games (click for the
-   10-player scoreboard). Filters: patch, period, min games, search. `#tab` in the URL
-   opens a tab, so headless Edge can screenshot each one.
+   Player picker (defaults to config; else whoever is in the most games), tabs Overview /
+   Champions / Augments / Items / Games, filters for patch, period, min games, search.
+   `#tab` in the URL opens a tab, so headless Edge can screenshot each one.
 
-Entry point: `py run.py` (or double-click `Mayhem Stats.bat`) runs steps 1, 2 and 4 in
-order by calling each script's `main()`. If the client isn't reachable it carries on with
-saved data. Flags: `--offline`, `--no-open`, or a lockfile path. `README.md` is for people
-the tool is shared with (non-developers); keep it in plain language.
+Entry point: `py run.py` (or double-click `Mayhem Stats.bat`) runs fetch, build, analyze,
+dashboard. If the client isn't reachable it builds from saved data. Flags: `--offline`,
+`--no-open`, or a lockfile path. `README.md` is for people the tool is shared with
+(non-developers); keep it in plain language.
+
+## Identity
+
+There is no `is_me` in the data (the user asked for it out). `config.ini` `[player] name`
+holds Riot IDs, comma-separated; `Name#TAG` matches exactly, `Name` alone matches any tag.
+`mayhem.my_names()` / `mayhem.is_me(row, me)` are the one implementation in Python; the
+dashboard template mirrors the same rule in JS. Planned next: merging friends' data
+(share `details.json` scoreboards keyed by game id, dedupe shared matches).
+
+## Working here
+
+- Write file contents with the Edit/Write tools, never shell heredocs: text with backticks
+  once got executed by bash (it re-ran the scripts; no damage, but don't repeat it).
 
 ## Known data quirks
 
-- The client's augment data gives some ids a blank name (3176 is `"   "`). `names()` now
+- The client's augment data gives some ids a blank name (3176 is `"   "`). `fetch_names()`
   skips blank names so they stay as ids, which `check.py` reports as unnamed.
 - 3176 is held by all 10 players in each game it appears in (8 games, Nov 6 – Dec 15):
   given by the game, not picked. `analyze.py` and the dashboard leave any augment shared
@@ -53,9 +66,10 @@ the tool is shared with (non-developers); keep it in plain language.
 - CSVs are written `utf-8-sig` so Excel opens them; a `PermissionError` means the file is
   open in Excel — scripts exit with a message saying so.
 - JSON caches are written via temp file + replace (`save_json`) so a crash can't corrupt them.
-- Data files (`games.json`, `details.json`, CSVs, `stats/`, `mayhem.log`) are generated output.
+- Data files (`games.json`, `details.json`, `names.json`, `mayhem.csv`, `stats/`, `mayhem.log`)
+  are generated output; `config.ini` is personal. All are git-ignored.
 
 ## Status (2026-12-17)
 
-Last run: 148 Mayhem games, all scoreboards cached, 1,480 player rows, no errors.
+Last run: 149 Mayhem games, all scoreboards cached, 1,490 player rows, no errors.
 History in the client also contains queues 440, 400, 1750, 4310 (not Mayhem, ignored).

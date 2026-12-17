@@ -2,9 +2,8 @@
 """Show every row behind an augment count, plus data coverage.  py check.py "King Me" """
 import csv, sys
 from collections import Counter
-from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+import mayhem
 
 
 def main():
@@ -13,7 +12,7 @@ def main():
     if len(sys.argv) < 2:
         sys.exit('Usage: py check.py "Augment Name"')
     wanted = " ".join(sys.argv[1:]).casefold()
-    with (HERE / "mayhem_players.csv").open(newline="", encoding="utf-8-sig") as f:
+    with mayhem.OUTPUT.open(newline="", encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))
 
     per_game = Counter(r["game_id"] for r in rows)
@@ -26,7 +25,8 @@ def main():
     print(f"Picks with no name (id: times): {dict(unnamed.most_common())}")
 
     hits = [r for r, a in zip(rows, augments) if wanted in (x.casefold() for x in a)]
-    mine = sum(r["is_me"] == "True" for r in hits)
+    me = mayhem.my_names()
+    mine = sum(mayhem.is_me(r, me) for r in hits)
     print(f"\n'{wanted}': {len(hits)} player-games, {mine} of them yours\n")
     for r in hits:
         result = "win " if r["win"] == "True" else "loss"

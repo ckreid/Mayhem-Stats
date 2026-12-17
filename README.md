@@ -17,16 +17,20 @@ champion, augment and item, in a dashboard that opens in your browser.
 It saves any new games, updates the stats and opens the dashboard. If League isn't open,
 it uses the games it saved last time.
 
+The first run with League open writes your Riot ID into **config.ini**, so the stats know
+which player is you. If you've changed your name or play on more than one account, open
+config.ini in Notepad and list them all, separated by commas.
+
 **Run it every week or two.** The League client only keeps your last ~200 games (of any
 mode). Games older than that can't be fetched, so anything not saved by then is gone.
 
 ## What you get
 
-- **dashboard.html** — your win rate over time and by patch; sortable tables for
-  champions, augments and items (yours, and everyone's in your games); every game with
-  its full scoreboard.
+- **dashboard.html** — win rate over time and by patch; sortable tables for champions,
+  augments and items; every game with its full scoreboard. Pick any player you've played
+  with often to see their stats instead of yours.
 - **stats/** — the same numbers as spreadsheets.
-- **mayhem.csv**, **mayhem_players.csv** — one row per game for you, and one per player.
+- **mayhem.csv** — every player in every game, one row each.
 
 Keep **games.json** and **details.json**: they hold every game saved so far, including
 ones the client has forgotten. Back them up now and then.

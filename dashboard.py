@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build dashboard.html from mayhem_players.csv and open it.  py dashboard.py [--no-open]
+"""Build dashboard.html from mayhem.csv and open it.  py dashboard.py [--no-open]
 
 Run after mayhem.py. The page is one self-contained file: the data is inside it,
 so it opens straight from disk and needs no server or internet.
@@ -8,8 +8,10 @@ import csv, json, sys, webbrowser
 from datetime import datetime
 from pathlib import Path
 
+import mayhem
+
 HERE = Path(__file__).resolve().parent
-SOURCE = HERE / "mayhem_players.csv"
+SOURCE = mayhem.OUTPUT
 TEMPLATE = HERE / "dashboard_template.html"
 OUTPUT = HERE / "dashboard.html"
 PLACEHOLDER = "/*DATA*/null"
@@ -18,7 +20,7 @@ INTS = {"queue", "team", "kills", "deaths", "assists", "level", "gold",
 
 
 def convert(column, value):
-    if column in ("win", "is_me"):
+    if column == "win":
         return value == "True"
     if column in INTS:
         return int(value) if value else 0
@@ -34,9 +36,12 @@ def main():
         rows = list(csv.DictReader(f))
     if not rows:
         sys.exit(f"{SOURCE.name} has no rows. Run mayhem.py first.")
+    if "tag" not in rows[0]:
+        sys.exit(f"{SOURCE.name} is from an older version. Run: py mayhem.py --offline")
     columns = list(rows[0])
     data = {
         "built": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "me": mayhem.my_names(),  # from config.ini; the page picks the player from these
         "columns": columns,
         "rows": [[convert(c, r[c]) for c in columns] for r in rows],
     }
